@@ -1,3 +1,7 @@
+"""LEGACY: نمودارهای ساختار خروجی پروتکل قدیمی (run_pipeline، outputs_30runs). هیچ اسکریپتی در
+پایپ‌لاین بدون نشت (main.py / src/nested_cv.py) از این فایل استفاده نمی‌کنه؛ اعداد outputs_30runs از
+پروتکل آلوده‌ی قبلی‌اند و نباید گزارش بشن."""
+
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt

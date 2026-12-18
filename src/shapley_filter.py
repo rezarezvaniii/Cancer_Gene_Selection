@@ -5,6 +5,12 @@ from sklearn.ensemble import RandomForestClassifier
 
 
 def get_kSV_features(X, y, top_n=60, n_estimators=400, seed=42):
+    """فیلتر SHAP (Stage 1 مقاله): Random Forest + TreeSHAP، رتبه‌بندی با mean|SHAP|.
+
+    ⚠️ از برچسب‌ها استفاده می‌کنه، پس فقط باید با داده‌ی آموزشی (Outer Train) صدا زده بشه —
+    هم آموزش RF و هم محاسبه‌ی SHAP روی همون X ورودی انجام می‌شه. تنها فراخواننده‌ی مجاز در
+    پایپ‌لاین ارزیابی: src/nested_cv.fit_fold_model (تست tests/test_leakage.py این رو چک می‌کنه).
+    ترتیب خروجی selected_genes = نزولی بر اساس اهمیت (برای حالت top_k استفاده می‌شه)."""
     print("Starting Phase 1: Fast Tree-SHAP Ranking...")
 
     # class_weight='balanced' مهمه چون بعضی دیتاست‌ها نامتوازن‌اند (مثلاً Colon: 40 تومور/22

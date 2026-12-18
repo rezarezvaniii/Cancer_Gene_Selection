@@ -1,0 +1,2 @@
+﻿Dataset,N Runs,Classes,accuracy,balanced_accuracy,macro_f1,mcc,sensitivity,specificity,auc,accuracy_max,accuracy_min,mean_selected_genes,"inner_search_fitness (optimistic, NOT for reporting)",fitness_evals_per_run,time_shap_s_per_run,time_svm_config_s_per_run,time_search_s_per_run,time_total_min_per_run
+Ovarian.arff,30,Cancer / Normal,99.16 ± 0.47,99.13 ± 0.48,99.09 ± 0.51,0.98 ± 0.01,99.05 ± 0.90,99.22 ± 0.72,1.00 ± 0.00,99.60,98.02,3.0,99.99,33109,5.4,6.4,5308.9,89.74

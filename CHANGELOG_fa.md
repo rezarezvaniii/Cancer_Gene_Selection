@@ -1,5 +1,25 @@
 # چی عوض شد و چرا
 
+## (جدیدترین) رفع کامل نشت اطلاعات — پروتکل nested نسخه‌ی ۲ (`PROTOCOL_VERSION = 2`)
+قانون: Outer Test فقط برای پیش‌بینی و معیار نهایی. همه‌ی یادگیری‌ها در
+`src/nested_cv.fit_fold_model(X_train, y_train, ...)` انجام می‌شن که اصلاً داده‌ی تست نمی‌گیره.
+- `src/data_loader.py`: دیگه هیچ پیش‌پردازشی روی کل داده نمی‌کنه (حذف ژن بدون واریانس و all-NaN،
+  imputation و scaling همه به داخل fold رفتن؛ `scale=True` خطا می‌ده). اسم ژن‌های تکراری یکتا شد
+  (Colon: ۹۱ اسم تکراری باعث می‌شد `X[genes]` ستون‌های اضافه برداره).
+- `src/preprocessing.py` (جدید): `FoldPreprocessor` (fit فقط روی train) و `find_replicate_groups`
+  (نمونه‌های تقریباً یکسان؛ SRBCT ردیف ۹ و ۷۲ با r=0.9999999995 — قبلاً ممکن بود یکی در train و
+  دیگری در test باشه). گروه‌ها در همه‌ی split های بیرونی و داخلی با هم می‌مونن.
+- `src/optimizers/common.py`: CV داخلی (فیتنس و انتخاب کرنل) حالا `Pipeline[StandardScaler, SVC]`
+  است (scaler داخل هر fold داخلی). فرمول فیتنس تغییری نکرده. `evaluate_final_subset` و
+  `evaluate_topk_subset` (ارزیابی زیرمجموعه روی همان داده‌ی انتخاب) غیرفعال شدن.
+- `src/model_selector.py`: `run_pipeline` (ورودی از قبل SHAP-فیلترشده روی کل داده) غیرفعال؛
+  جایگزین: `run_algorithm_nested`.
+- همه‌ی اسکریپت‌ها (`test_algorithm_swap.py`, `test_fixed_gene_count.py`, `probe_pool_size.py`,
+  `plot_convergence.py`, `generate_shap_explainability.py`) به پروتکل nested منتقل شدن.
+- چک‌پوینت‌های نسخه‌ی ۱ به‌خاطر hash جدید دوباره استفاده نمی‌شن؛ `summary.csv` ستون `Protocol` داره.
+- تست‌ها: `python -m unittest discover -s tests -v` و `python tests/smoke_scripts.py`؛
+  کنترل منفی روی داده‌ی واقعی: `python sanity_permutation_test.py Colon.arff`.
+
 ## ۰. (جدید) بررسی نوآوری + نام‌گذاری نهایی: kSV-RIME-LF
 با جست‌وجوی وب مستقیم بررسی شد که آیا ترکیب SHAP/kSV filter + RIME (با هر
 استراتژی بهبودی) قبلاً منتشر شده یا نه. جزئیات کامل و رفرنس‌ها در

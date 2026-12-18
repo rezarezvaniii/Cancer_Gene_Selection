@@ -1,0 +1,350 @@
+"""
+تست‌های نشت اطلاعات (Data Leakage) برای پایپ‌لاین SHAP-RIME-LF.
+
+اجرا (از ریشه‌ی پروژه):
+    python -m unittest discover -s tests -v
+
+همه‌ی تست‌ها روی داده‌ی مصنوعی کوچک و بودجه‌ی جستجوی خیلی کم اجرا می‌شن (چند دقیقه). تست
+اجرای اسکریپت‌ها روی داده‌ی واقعی جداست: tests/smoke_scripts.py
+"""
+
+import ast
+import os
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+import numpy as np
+import pandas as pd
+from sklearn.model_selection import StratifiedKFold
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.svm import SVC
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+import src.nested_cv as nested_cv                                   # noqa: E402
+from src.data_loader import load_and_clean_data                     # noqa: E402
+from src.preprocessing import FoldPreprocessor, find_replicate_groups  # noqa: E402
+from src.optimizers.common import (FitnessCache, stratified_splits, make_model,  # noqa: E402
+                                   evaluate_final_subset, evaluate_topk_subset)
+from src.optimizers.rime_lf_optimizer import RIMELF_Optimizer       # noqa: E402
+from src import model_selector                                      # noqa: E402
+
+TINY_CFG = dict(outer_folds=5, top_n=15, n_agents=8, max_iter=4, patience=3, penalty_coef=0.001,
+                search_cv_splits=3, search_cv_repeats=1, n_jobs=1)
+
+
+def synthetic(n=60, d=120, signal=1.5, seed=0, n_classes=2):
+    rng = np.random.default_rng(seed)
+    X = rng.normal(size=(n, d))
+    y = np.arange(n) % n_classes
+    for c in range(1, n_classes):
+        X[y == c, (c - 1) * 3:(c - 1) * 3 + 3] += signal
+    X = pd.DataFrame(X, columns=[f"g{i}" for i in range(d)])
+    return X, y
+
+
+def quiet(fn, *a, **kw):
+    import contextlib
+    import io
+    with contextlib.redirect_stdout(io.StringIO()):
+        return fn(*a, **kw)
+
+
+# ======================================================================================
+class TestDataLoader(unittest.TestCase):
+    def _write_arff(self, d):
+        path = os.path.join(d, "toy.arff")
+        lines = ["@RELATION toy", "@ATTRIBUTE g1 REAL", "@ATTRIBUTE g1 REAL", "@ATTRIBUTE const REAL",
+                 "@ATTRIBUTE g3 REAL", "@ATTRIBUTE class {a,b}", "@DATA"]
+        rows = ["1.0,10,5,?,a", "2.0,20,5,3,a", "3.0,30,5,4,b", "4.0,40,5,5,b",
+                "5.0,50,5,6,a", "6.0,60,5,7,b"]
+        with open(path, "w") as f:
+            f.write("\n".join(lines + rows) + "\n")
+        return path
+
+    def test_global_scaling_is_disabled(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = self._write_arff(d)
+            with self.assertRaises(ValueError):
+                quiet(load_and_clean_data, path, scale=True)
+
+    def test_loader_returns_raw_unprocessed_data_with_unique_names(self):
+        with tempfile.TemporaryDirectory() as d:
+            X, y, classes = quiet(load_and_clean_data, self._write_arff(d))
+        self.assertTrue(X.columns.is_unique)
+        self.assertEqual(list(X.columns), ["g1", "g1__dup1", "const", "g3"])
+        self.assertIn("const", X.columns)                 # ژن ثابت قبل از split حذف نمی‌شه
+        self.assertTrue(np.isnan(X.loc[0, "g3"]))         # NaN قبل از split پر نمی‌شه
+        np.testing.assert_allclose(X["g1__dup1"].to_numpy(), [10, 20, 30, 40, 50, 60])  # بدون scaling
+        np.testing.assert_array_equal(y, [0, 0, 1, 1, 0, 1])
+
+
+# ======================================================================================
+class TestFoldPreprocessor(unittest.TestCase):
+    def test_statistics_come_only_from_train(self):
+        rng = np.random.default_rng(1)
+        tr = pd.DataFrame(rng.normal(5, 2, size=(20, 4)), columns=list("abcd"))
+        te = pd.DataFrame(rng.normal(1e6, 1e5, size=(5, 4)), columns=list("abcd"))  # تست «سمی»
+        p = FoldPreprocessor().fit(tr)
+        np.testing.assert_allclose(p.mean_.to_numpy(), tr.mean().to_numpy())
+        np.testing.assert_allclose(p.scale_.to_numpy(), tr.std(ddof=0).to_numpy())
+        np.testing.assert_allclose(p.transform(te).to_numpy(),
+                                   ((te - tr.mean()) / tr.std(ddof=0)).to_numpy())
+        z = p.transform(tr)
+        np.testing.assert_allclose(z.mean().to_numpy(), 0, atol=1e-12)
+        np.testing.assert_allclose(z.std(ddof=0).to_numpy(), 1, atol=1e-12)
+
+    def test_constant_and_empty_columns_judged_on_train_only(self):
+        tr = pd.DataFrame({"const_tr": [1.0] * 6, "nan_tr": [np.nan] * 6,
+                           "ok": [1.0, 2, 3, 4, 5, 6]})
+        te = pd.DataFrame({"const_tr": [9.0, -9.0], "nan_tr": [1.0, 2.0], "ok": [np.nan, 7.0]})
+        p = FoldPreprocessor().fit(tr)
+        self.assertEqual(list(p.columns_), ["ok"])
+        out = p.transform(te)
+        self.assertEqual(list(out.columns), ["ok"])
+        self.assertAlmostEqual(out.iloc[0, 0], 0.0)   # NaN تست با میانگین train پر می‌شه → z=0
+
+    def test_imputation_uses_train_mean(self):
+        tr = pd.DataFrame({"a": [1.0, np.nan, 3.0, 5.0]})
+        p = FoldPreprocessor().fit(tr)
+        self.assertAlmostEqual(p.mean_["a"], 3.0)
+
+
+# ======================================================================================
+class TestReplicatesAndSplits(unittest.TestCase):
+    def test_replicate_detection(self):
+        X, _ = synthetic(n=40, d=200)
+        self.assertEqual(len(np.unique(find_replicate_groups(X))), 40)   # بدون مثبت کاذب
+        X.iloc[30] = X.iloc[4] * 1.02 + 0.1      # کپی با تبدیل خطی (مثل SRBCT)
+        X.iloc[31] = X.iloc[7]                    # کپی دقیق
+        g = find_replicate_groups(X)
+        self.assertEqual(g[30], g[4])
+        self.assertEqual(g[31], g[7])
+        self.assertEqual(len(np.unique(g)), 38)
+
+    def test_outer_split_unchanged_without_replicates(self):
+        _, y = synthetic(n=50)
+        new = nested_cv.outer_splits(y, 5, 3000, None)
+        old = list(StratifiedKFold(5, shuffle=True, random_state=3000).split(np.zeros(50), y))
+        for (a, b), (c, d) in zip(new, old):
+            np.testing.assert_array_equal(a, c)
+            np.testing.assert_array_equal(b, d)
+
+    def test_groups_never_straddle_outer_or_inner_splits(self):
+        X, y = synthetic(n=60)
+        X.iloc[50] = X.iloc[2] * 0.99 + 0.3      # همون کلاس (هر دو اندیس زوج → کلاس ۰)
+        X.iloc[51] = X.iloc[3]                    # همون کلاس ۱
+        groups = find_replicate_groups(X)
+        for seed in (1000, 2000, 3000):
+            for tr, te in nested_cv.outer_splits(y, 5, seed, groups):
+                nested_cv.check_split(tr, te, groups)
+                self.assertEqual(len(set(tr) | set(te)), 60)
+                for itr, ite in stratified_splits(y[tr], 3, 2, 42, groups[tr]):
+                    self.assertFalse(set(groups[tr][itr]) & set(groups[tr][ite]))
+
+    def test_check_split_detects_overlap(self):
+        with self.assertRaises(AssertionError):
+            nested_cv.check_split([0, 1, 2], [2, 3])
+        with self.assertRaises(AssertionError):
+            nested_cv.check_split([0, 1], [2, 3], groups=np.array([0, 1, 1, 2]))
+
+
+# ======================================================================================
+class TestInnerCV(unittest.TestCase):
+    def test_fitness_uses_per_fold_scaling_and_paper_formula(self):
+        X, y = synthetic(n=40, d=10)
+        X = X * 7 + 3                       # داده‌ی استانداردنشده
+        cfg = {"kernel": "rbf", "C": 1.0, "gamma": "scale", "class_weight": None}
+        cache = FitnessCache(X, y, cfg, penalty_coef=0.01, n_features_total=10, cv_splits=4,
+                             cv_repeats=2)
+        cols = [0, 1, 2, 5]
+        accs = []
+        for tr, te in stratified_splits(y, 4, 2, 42):
+            m = make_pipeline(StandardScaler(), SVC(kernel="rbf", C=1.0, gamma="scale",
+                                                    random_state=42, tol=1e-4))
+            m.fit(X.iloc[tr, cols], y[tr])
+            accs.append(m.score(X.iloc[te, cols], y[te]))
+        expected = np.mean(accs) - 0.01 * len(cols) / 10
+        self.assertAlmostEqual(cache._score_one(tuple(cols)), expected, places=12)
+        self.assertIsInstance(make_model(cfg).steps[0][1], StandardScaler)
+
+
+# ======================================================================================
+class TestOuterTestIsolation(unittest.TestCase):
+    """قانون اصلی: Outer Test در هیچ مرحله‌ای از یادگیری استفاده نشه."""
+
+    def test_no_outer_test_row_reaches_any_learning_step(self):
+        X, y = synthetic(n=50, d=80)
+        seen = []          # (stage, set(index labels))
+        current = {}
+
+        real_check = nested_cv.check_split
+
+        def spy_check(train_idx, test_idx, groups=None):
+            current["test"] = set(np.asarray(test_idx).tolist())
+            current["train"] = set(np.asarray(train_idx).tolist())
+            return real_check(train_idx, test_idx, groups)
+
+        def record(stage, data):
+            rows = set(pd.DataFrame(data).index.tolist())
+            seen.append((stage, rows))
+            self.assertFalse(rows & current["test"], f"{stage} saw outer-test rows")
+            self.assertTrue(rows <= current["train"], f"{stage} saw rows outside outer-train")
+
+        real_fit = FoldPreprocessor.fit
+        real_shap = nested_cv.get_kSV_features
+        real_kernel = nested_cv.auto_select_kernel
+        real_model = nested_cv.make_model
+
+        def spy_fit(self_, X_train):
+            record("preprocessing", X_train)
+            return real_fit(self_, X_train)
+
+        def spy_shap(X_, y_, **kw):
+            record("shap", X_)
+            self.assertEqual(len(y_), len(X_))
+            return real_shap(X_, y_, **kw)
+
+        def spy_kernel(X_, y_, **kw):
+            record("kernel", X_)
+            return real_kernel(X_, y_, **kw)
+
+        class SpyOptimizer(RIMELF_Optimizer):
+            def __init__(s, X_, y_, **kw):
+                record("optimizer", X_)
+                super().__init__(X_, y_, **kw)
+
+        def spy_model(svm_cfg):
+            m = real_model(svm_cfg)
+            orig = m.fit
+
+            def fit(Xf, yf):
+                record("final_model", Xf)
+                return orig(Xf, yf)
+            m.fit = fit
+            return m
+
+        with mock.patch.object(nested_cv, "check_split", spy_check), \
+             mock.patch.object(FoldPreprocessor, "fit", spy_fit), \
+             mock.patch.object(nested_cv, "get_kSV_features", spy_shap), \
+             mock.patch.object(nested_cv, "auto_select_kernel", spy_kernel), \
+             mock.patch.object(nested_cv, "make_model", spy_model):
+            res = quiet(nested_cv.run_one, X, y, 1, TINY_CFG, optimizer_class=SpyOptimizer,
+                        verbose=False)
+
+        stages = [s for s, _ in seen]
+        for st in ("preprocessing", "shap", "kernel", "optimizer", "final_model"):
+            self.assertEqual(stages.count(st), res["n_outer_folds"], st)
+
+    def test_learning_is_invariant_to_outer_test_content(self):
+        """اگه X و y نمونه‌های تست رو کاملاً عوض کنیم، هیچ چیزِ یادگرفته‌شده نباید عوض بشه."""
+        X, y = synthetic(n=50, d=80, seed=3)
+        tr, te = nested_cv.outer_splits(y, 5, 1000, None)[0]
+        rng = np.random.default_rng(9)
+        X2, y2 = X.copy(), y.copy()
+        X2.iloc[te] = rng.normal(1e3, 50, size=(len(te), X.shape[1]))
+        y2[te] = 1 - y2[te]
+
+        a = quiet(nested_cv._run_fold, X, y, tr, te, 1000, TINY_CFG, "shap", RIMELF_Optimizer, None)
+        b = quiet(nested_cv._run_fold, X2, y2, tr, te, 1000, TINY_CFG, "shap", RIMELF_Optimizer, None)
+        for k in ("genes", "svm_cfg", "inner_search_fitness", "history", "n_fitness_evals",
+                  "n_features_after_preprocessing"):
+            self.assertEqual(a[k], b[k], k)
+
+    def test_fit_fold_model_has_no_test_argument(self):
+        import inspect
+        params = inspect.signature(nested_cv.fit_fold_model).parameters
+        self.assertFalse([p for p in params if "test" in p.lower()])
+
+
+# ======================================================================================
+class TestEndToEnd(unittest.TestCase):
+    def test_random_labels_give_chance_accuracy(self):
+        """کنترل منفی: با برچسب تصادفی، دقت Outer Test باید نزدیک شانس باشه (پروتکل قدیمی
+        روی Colon با برچسب تصادفی ~۸۳٪ می‌داد)."""
+        X, _ = synthetic(n=80, d=300, signal=0.0, seed=11)
+        y = np.random.default_rng(5).permutation(np.arange(80) % 2)
+        res = quiet(nested_cv.run_nested, X, y, "null", TINY_CFG, n_runs=3, verbose=False)
+        acc = res["summary"]["accuracy_mean"]
+        inner = res["summary"]["mean_inner_search_fitness_mean"]
+        self.assertLess(acc, 0.70, f"outer-test accuracy on pure noise = {acc:.3f}")
+        # فیتنس داخلی (انتخاب‌شده روی همون داده) خوش‌بینانه‌ست — دقیقاً چیزی که نباید گزارش بشه
+        self.assertGreater(inner, acc)
+
+    def test_real_signal_is_learned_and_results_reproducible(self):
+        X, y = synthetic(n=60, d=150, signal=3.0, seed=2, n_classes=3)
+        r1 = quiet(nested_cv.run_one, X, y, 1, TINY_CFG, verbose=False)
+        r2 = quiet(nested_cv.run_one, X, y, 1, TINY_CFG, verbose=False)
+        self.assertGreater(r1["accuracy"], 0.8)
+        for k in nested_cv.METRIC_KEYS:
+            self.assertEqual(r1[k], r2[k], k)
+        self.assertEqual([f["genes"] for f in r1["folds"]], [f["genes"] for f in r2["folds"]])
+
+    def test_replicates_and_top_k_mode(self):
+        X, y = synthetic(n=50, d=60, seed=4)
+        X.iloc[40] = X.iloc[0] * 1.01           # کپی
+        res = quiet(nested_cv.run_nested, X, y, "rep", TINY_CFG, n_runs=1, top_k=4)
+        self.assertTrue(all(f["n_genes"] == 4 for f in res["runs"][0]["folds"]))
+
+    def test_checkpoint_hash_depends_on_protocol(self):
+        h1 = nested_cv._cfg_hash(TINY_CFG, "shap", RIMELF_Optimizer, None)
+        with mock.patch.object(nested_cv, "PROTOCOL_VERSION", 1):
+            h0 = nested_cv._cfg_hash(TINY_CFG, "shap", RIMELF_Optimizer, None)
+        self.assertNotEqual(h0, h1)
+
+
+# ======================================================================================
+class TestLegacyPathsDisabled(unittest.TestCase):
+    def test_legacy_functions_raise(self):
+        for fn in (model_selector.run_pipeline, evaluate_final_subset, evaluate_topk_subset):
+            with self.assertRaises(RuntimeError):
+                fn(None, None)
+
+    def test_no_script_uses_a_leaky_call(self):
+        """تحلیل ایستا روی همه‌ی فایل‌های .py پروژه."""
+        allowed_shap_callers = {"src/nested_cv.py", "plot_convergence.py",
+                                "generate_shap_explainability.py"}
+        legacy = {"run_pipeline", "evaluate_final_subset", "evaluate_topk_subset"}
+        problems = []
+        for dirpath, dirnames, files in os.walk(ROOT):
+            dirnames[:] = [d for d in dirnames if d not in (".git", "data", "tests", "__pycache__")
+                           and not d.startswith("outputs")]
+            for fn in files:
+                if not fn.endswith(".py"):
+                    continue
+                path = os.path.join(dirpath, fn)
+                rel = os.path.relpath(path, ROOT).replace(os.sep, "/")
+                with open(path, encoding="utf-8") as fh:
+                    src = fh.read()
+                tree = ast.parse(src)
+                for node in ast.walk(tree):
+                    if isinstance(node, ast.Call):
+                        name = getattr(node.func, "id", None) or getattr(node.func, "attr", None)
+                        if name in legacy:
+                            problems.append(f"{rel}: calls {name}")
+                        if name == "get_kSV_features" and rel not in allowed_shap_callers:
+                            problems.append(f"{rel}: calls get_kSV_features outside the nested protocol")
+                        if name == "load_and_clean_data":
+                            for kw in node.keywords:
+                                if kw.arg == "scale" and not (isinstance(kw.value, ast.Constant)
+                                                              and kw.value.value is False):
+                                    problems.append(f"{rel}: load_and_clean_data(scale=...)")
+                            if len(node.args) > 1:
+                                problems.append(f"{rel}: load_and_clean_data positional scale")
+                    if isinstance(node, ast.ImportFrom):
+                        for a in node.names:
+                            if a.name in legacy:
+                                problems.append(f"{rel}: imports {a.name}")
+                # اسکریپت‌هایی که خودشون SHAP صدا می‌زنن باید روی تقسیم بیرونی کار کنن
+                if rel in allowed_shap_callers - {"src/nested_cv.py"}:
+                    if "outer_splits" not in src or "FoldPreprocessor" not in src:
+                        problems.append(f"{rel}: SHAP call not restricted to an outer-train split")
+        self.assertEqual(problems, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

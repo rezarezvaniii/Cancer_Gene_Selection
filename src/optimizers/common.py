@@ -1,14 +1,31 @@
 """
-ابزارهای مشترک بین بهینه‌سازهای HHO و IGWO:
-- ساخت طبقه‌بند SVM با تنظیمات مقاله یا انتخاب خودکار کرنل
-- کراس‌ولیدیشن تطبیقی (متناسب با کوچیک‌ترین کلاس دیتاست)
+ابزارهای مشترک بین بهینه‌سازها (RIME-LF، RIME، IGWO، IGO، ISBOA):
+- ساخت طبقه‌بند SVM و انتخاب خودکار کرنل (فقط روی داده‌ای که بهش داده می‌شه = Outer Train)
+- کراس‌ولیدیشن داخلی تطبیقی (متناسب با کوچیک‌ترین کلاس) و آگاه از نمونه‌های تکراری (groups)
 - کش فیتنس (برای جلوگیری از محاسبه‌ی دوباره‌ی زیرمجموعه‌های تکراری)
 - ارزیابی موازی جمعیت با joblib
+
+⚠️ اصلاحات نشت اطلاعات (Data Leakage) — نسخه‌ی پروتکل ۲:
+  1) StandardScaler حالا *داخل هر fold داخلی* fit می‌شه (Pipeline[StandardScaler, SVC])، نه یک بار
+     روی کل داده‌ی آموزشی بیرونی. یعنی در فیتنس RIME-LF و انتخاب کرنل، آماره‌های نرمال‌سازی
+     هیچ‌وقت از نمونه‌های ولیدیشن داخلی نمیان. فرمول فیتنس (Eq. 4 مقاله) عوض نشده:
+         fitness(s) = Acc_CV(s) − λ·|s|/N
+     فقط Acc_CV حالا به‌روش درست (پیش‌پردازش داخل fold) محاسبه می‌شه.
+  2) اگه دیتاست نمونه‌ی تکراری/تقریباً یکسان داشته باشه (مثلاً SRBCT: دو ردیف با همبستگی
+     0.9999999995)، تقسیم‌بندی داخلی با StratifiedGroupKFold انجام می‌شه تا دو نسخه‌ی یک نمونه
+     هیچ‌وقت هم‌زمان در train و validation نباشن. بدون نمونه‌ی تکراری، تقسیم‌بندی دقیقاً همون
+     RepeatedStratifiedKFold/StratifiedKFold قبلیه.
+  3) evaluate_final_subset و evaluate_topk_subset حذف شدن (الان خطا می‌دن): هر دو یک زیرمجموعه‌ی
+     ژنی رو که روی *همون* داده انتخاب شده بود با CV روی *همون* داده ارزیابی می‌کردن (selection
+     bias؛ Ambroise & McLachlan 2002). ارزیابی معتبر فقط از src/nested_cv.py میاد.
 """
 
 import math
 import numpy as np
-from sklearn.model_selection import cross_val_score, StratifiedKFold, RepeatedStratifiedKFold
+from sklearn.model_selection import (cross_val_score, StratifiedKFold, RepeatedStratifiedKFold,
+                                     StratifiedGroupKFold)
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
 from joblib import Parallel, delayed
 import warnings
@@ -27,35 +44,77 @@ def levy_flight(shape, rng, beta=1.5):
     return u / (np.abs(v) ** (1 / beta))
 
 
-def adaptive_n_splits(y, max_splits=10):
-    """تعداد fold ها رو بر اساس کوچیک‌ترین کلاس تنظیم می‌کنه تا خطا نده (مهم برای دیتاست‌های خیلی کوچیک)."""
+# ----------------------------------------------------------------------------------------
+# تقسیم‌بندی CV (آگاه از نمونه‌های تکراری)
+# ----------------------------------------------------------------------------------------
+def has_replicates(groups):
+    """True اگه حداقل دو نمونه در یک گروه باشن (نمونه‌ی تکراری/تقریباً یکسان)."""
+    return groups is not None and len(np.unique(groups)) < len(groups)
+
+
+def adaptive_n_splits(y, max_splits=10, groups=None):
+    """تعداد fold ها رو بر اساس کوچیک‌ترین کلاس تنظیم می‌کنه تا خطا نده (مهم برای دیتاست‌های
+    خیلی کوچیک). اگه گروه تکراری وجود داشته باشه، تعداد *گروه‌های* هر کلاس ملاکه."""
+    y = np.asarray(y)
     _, counts = np.unique(y, return_counts=True)
-    return max(2, min(max_splits, int(counts.min())))
+    n = min(max_splits, int(counts.min()))
+    if has_replicates(groups):
+        groups = np.asarray(groups)
+        n = min(n, min(len(np.unique(groups[y == c])) for c in np.unique(y)))
+    return max(2, n)
 
 
 def adaptive_cv(y, max_splits=10):
     return StratifiedKFold(n_splits=adaptive_n_splits(y, max_splits), shuffle=True, random_state=42)
 
 
+def stratified_splits(y, n_splits, n_repeats=1, random_state=0, groups=None):
+    """لیست (train_idx, val_idx) برای CV داخلی.
+    بدون نمونه‌ی تکراری: دقیقاً StratifiedKFold (n_repeats=1) یا RepeatedStratifiedKFold — همون
+    تقسیم‌بندی نسخه‌ی قبلی. با نمونه‌ی تکراری: StratifiedGroupKFold (هر تکرار با seed جدا) تا
+    اعضای یک گروه هیچ‌وقت بین train و validation پخش نشن."""
+    y = np.asarray(y)
+    dummy = np.zeros(len(y))
+    if not has_replicates(groups):
+        if n_repeats == 1:
+            cv = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=random_state)
+        else:
+            cv = RepeatedStratifiedKFold(n_splits=n_splits, n_repeats=n_repeats,
+                                         random_state=random_state)
+        return list(cv.split(dummy, y))
+    groups = np.asarray(groups)
+    splits = []
+    for r in range(n_repeats):
+        sgkf = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=random_state + r)
+        splits.extend(sgkf.split(dummy, y, groups))
+    return splits
+
+
+# ----------------------------------------------------------------------------------------
+# مدل
+# ----------------------------------------------------------------------------------------
 def make_svm(kernel="rbf", C=10.0, gamma="scale", degree=3, class_weight=None):
     return SVC(kernel=kernel, C=C, gamma=gamma, degree=degree, class_weight=class_weight,
                random_state=42, tol=1e-4)
 
 
-def auto_select_kernel(X, y, candidates=None, verbose=True, n_repeats=3):
-    """
-    قبل از شروع بهینه‌سازی، روی همون ژن‌های فیلتر شده با kSV، چند ترکیب
-    kernel/C/class_weight رو با یک CV تکرارشونده امتحان می‌کنه و بهترین رو برمی‌گردونه.
+def make_model(svm_cfg):
+    """StandardScaler + SVM به‌صورت یک Pipeline: هر جا این مدل با CV ارزیابی بشه، scaler فقط
+    روی بخش آموزشی همون fold fit می‌شه (هیچ آماره‌ای از نمونه‌های ولیدیشن/تست نمیاد).
+    روی داده‌ای که قبلاً با آماره‌های همین train استاندارد شده، این scaler عملاً همانیه."""
+    return make_pipeline(StandardScaler(), make_svm(**svm_cfg))
 
-    نسبت به نسخه‌ی قبلی دو تغییر مهم:
-      1) هم با class_weight=None و هم class_weight='balanced' امتحان می‌شه.
-         دیتاست‌هایی مثل Colon (40 تومور / 22 نرمال) نامتوازن هستن و SVM بدون
-         class_weight گرایش به کلاس اکثریت پیدا می‌کنه که دقت رو پایین میاره.
-      2) چند مقدار C هم امتحان می‌شه (نه فقط یک عدد ثابت حدسی)، چون بهترین C
-         بین دیتاست‌ها فرق می‌کنه.
-      3) به‌جای یک StratifiedKFold ثابت، میانگین چند تکرار گرفته می‌شه تا
-         انتخاب کرنل به یک split خاص و شانسی وابسته نباشه (مهم برای دیتاست‌های
-         خیلی کوچیک مثل CNS با ۶۰ نمونه).
+
+def auto_select_kernel(X, y, candidates=None, verbose=True, n_repeats=3, groups=None):
+    """
+    روی ژن‌های فیلترشده، چند ترکیب kernel/C/class_weight رو با CV تکرارشونده امتحان می‌کنه و
+    بهترین رو برمی‌گردونه. ⚠️ فقط باید با داده‌ی آموزشی (Outer Train) صدا زده بشه —
+    src/nested_cv.py این رو تضمین می‌کنه. CV این تابع خودش «CV داخلی» روی Outer Train است.
+
+      1) هم class_weight=None و هم 'balanced' امتحان می‌شه (دیتاست‌های نامتوازن مثل Colon).
+      2) چند مقدار C امتحان می‌شه.
+      3) میانگین چند تکرار CV گرفته می‌شه تا انتخاب به یک split شانسی وابسته نباشه.
+      4) (نسخه‌ی ۲) scaler داخل هر fold fit می‌شه و نمونه‌های تکراری (groups) با هم می‌مونن.
     """
     if candidates is None:
         candidates = []
@@ -65,15 +124,16 @@ def auto_select_kernel(X, y, candidates=None, verbose=True, n_repeats=3):
                 candidates.append({"kernel": "linear", "C": C, "gamma": "scale", "class_weight": cw})
             candidates.append({"kernel": "poly", "C": 10.0, "gamma": 0.001, "degree": 3, "class_weight": cw})
 
+    Xv = np.asarray(X, dtype=float)
+    n_splits = adaptive_n_splits(y, max_splits=5, groups=groups)
+    split_sets = [stratified_splits(y, n_splits, 1, 100 + r, groups) for r in range(n_repeats)]
+
     best_score, best_cfg = -np.inf, candidates[0]
     for cfg in candidates:
         scores = []
-        for r in range(n_repeats):
-            cv = StratifiedKFold(n_splits=adaptive_cv(y, max_splits=5).n_splits,
-                                  shuffle=True, random_state=100 + r)
-            clf = make_svm(**cfg)
+        for splits in split_sets:
             try:
-                scores.append(cross_val_score(clf, X, y, cv=cv, n_jobs=1).mean())
+                scores.append(cross_val_score(make_model(cfg), Xv, y, cv=splits, n_jobs=1).mean())
             except Exception:
                 scores.append(-np.inf)
         score = float(np.mean(scores))
@@ -90,32 +150,32 @@ def auto_select_kernel(X, y, candidates=None, verbose=True, n_repeats=3):
 
 class FitnessCache:
     """کش می‌کنه تا فیتنس یک زیرمجموعه‌ی ژنی که قبلاً محاسبه شده دوباره محاسبه نشه.
-    در IGWO خیلی از گرگ‌ها بعد از باینری‌سازی به یک زیرمجموعه‌ی یکسان می‌رسند.
 
-    ⚠️ BUGFIX مهم (overfitting به CV): نسخه‌ی قبلی از یک StratifiedKFold *ثابت* (همون
-    یک تقسیم‌بندی، با random_state=42) برای ارزیابی فیتنس همه‌ی کاندیدها طی کل جستجو
-    استفاده می‌کرد. چون طی جستجو ده‌ها هزار زیرمجموعه‌ی یکتا امتحان می‌شه (روی Colon مثلاً
-    ۳۸۷۳۸ تا)، این یعنی الگوریتم عملاً داره دنبال زیرمجموعه‌ای می‌گرده که *دقیقاً روی همون
-    یک تقسیم‌بندی* بهترین امتیاز رو بگیره — که با دیتاست‌های کوچیک (Colon=62، CNS=60 نمونه)
-    یه سوگیری آماری کلاسیکه (به آزمایش نشون داده شد: فیتنس جستجو ۰.۹۱۷۹ می‌شد ولی ارزیابی
-    نهایی دقیق فقط ۸۵.۸۷٪ در می‌اومد، یعنی زیرمجموعه‌ی «برنده» فقط شانسی رو همون split
-    خوب بوده، نه واقعاً تعمیم‌پذیر). راه‌حل: به‌جای یک fold ثابت، از RepeatedStratifiedKFold
-    (چند تکرار تقسیم‌بندی متفاوت) میانگین گرفته می‌شه تا فیتنس جستجو به تعمیم‌پذیری واقعی
-    نزدیک‌تر باشه، نه نویز یک split خاص.
+    فیتنس (Eq. 4 مقاله، بدون تغییر):  fitness(s) = Acc_CV(s) − penalty_coef · |s| / N
 
-    cv_splits/cv_repeats: تعداد fold و تکرار طی *جستجو* (نه ارزیابی نهایی). عدد نهایی
-    گزارش‌شده (Highest/Average/Lowest) هنوز جدا با evaluate_final_subset و
-    RepeatedStratifiedKFold کامل (تا ۱۰ fold، ۳۰ تکرار، دقیقاً مثل مقاله) محاسبه می‌شه."""
+    Acc_CV با RepeatedStratifiedKFold (چند تقسیم‌بندی متفاوت، نه یک split ثابت — برای کم کردن
+    overfit جستجو به نویز یک split) روی *همون داده‌ای که به بهینه‌ساز داده شده* (= Outer Train)
+    حساب می‌شه. ⚠️ این عدد فقط برای هدایت جستجوست و چون روی داده‌ی آموزشی و بعد از انتخاب
+    حساب می‌شه، خوش‌بینانه است؛ هیچ‌وقت به‌عنوان دقت گزارش نمی‌شه — دقت گزارش‌شده فقط از
+    پیش‌بینی Outer Test در src/nested_cv.py میاد.
 
-    def __init__(self, X, y, svm_cfg, penalty_coef, n_features_total, cv_splits=5, cv_repeats=2):
+    groups (اختیاری): شناسه‌ی گروه نمونه‌های تکراری؛ اعضای یک گروه با هم در یک fold می‌مونن."""
+
+    def __init__(self, X, y, svm_cfg, penalty_coef, n_features_total, cv_splits=5, cv_repeats=2,
+                 groups=None):
         self.X = X
-        self.y = y
+        self.Xv = np.asarray(X, dtype=float)
+        self.y = np.asarray(y)
         self.svm_cfg = svm_cfg
         self.penalty_coef = penalty_coef
         self.n_features_total = n_features_total
         self.cache = {}
-        n_splits = adaptive_n_splits(y, max_splits=cv_splits)
-        self.cv = RepeatedStratifiedKFold(n_splits=n_splits, n_repeats=cv_repeats, random_state=42)
+        n_splits = adaptive_n_splits(self.y, max_splits=cv_splits, groups=groups)
+        self.cv = stratified_splits(self.y, n_splits, cv_repeats, 42, groups)
+
+    def _cv_accuracy(self, indices):
+        return cross_val_score(make_model(self.svm_cfg), self.Xv[:, list(indices)], self.y,
+                               cv=self.cv, n_jobs=1).mean()
 
     def _score_one(self, key):
         if key in self.cache:
@@ -124,11 +184,8 @@ class FitnessCache:
         if len(indices) < 2:
             self.cache[key] = 0.0
             return 0.0
-        X_subset = self.X.iloc[:, indices]
-        clf = make_svm(**self.svm_cfg)
         try:
-            scores = cross_val_score(clf, X_subset, self.y, cv=self.cv, n_jobs=1)
-            acc = scores.mean()
+            acc = self._cv_accuracy(indices)
             penalty = self.penalty_coef * (len(indices) / self.n_features_total)
             fitness = acc - penalty
         except Exception:
@@ -149,54 +206,25 @@ class FitnessCache:
         return np.array([self.cache[k] for k in keys])
 
     def raw_accuracy(self, indices):
-        """دقت خام (بدون جریمه) برای گزارش نهایی."""
+        """دقت CV داخلی خام (بدون جریمه) — فقط برای دیباگ، نه گزارش."""
         if len(indices) < 2:
             return 0.0
-        X_subset = self.X.iloc[:, indices]
-        clf = make_svm(**self.svm_cfg)
         try:
-            return cross_val_score(clf, X_subset, self.y, cv=self.cv, n_jobs=1).mean()
+            return self._cv_accuracy(indices)
         except Exception:
             return 0.0
 
 
-def evaluate_topk_subset(X, y, ranked_genes, k, svm_cfg, n_repeats=10, n_splits=None):
-    """
-    برای درخواست استاد: «همون تعداد ژنی که مقاله گزارش کرده رو بهش بده، ببین با همون
-    تعداد می‌تونه نتیجه‌ی خوب پیدا کنه یا نه». این تابع دقیقاً K تا از بالای لیست
-    ranked_genes (خروجی get_kSV_features، مرتب بر اساس اهمیت SHAP) رو برمی‌داره و
-    مثل evaluate_final_subset ارزیابی می‌کنه — بدون اینکه IGWO مجبور باشه خودش به K
-    ژن برسه. اگه نتیجه هنوز ضعیف بود، یعنی مشکل از «تعداد» ژن نیست، از «کدوم ژن‌ها»ست.
-    """
-    k = max(2, min(k, len(ranked_genes)))
-    top_k_genes = ranked_genes[:k]
-    result = evaluate_final_subset(X, y, top_k_genes, svm_cfg, n_repeats=n_repeats, n_splits=n_splits)
-    result["genes"] = top_k_genes
-    result["k"] = k
-    return result
+_LEGACY_EVAL_MSG = (
+    "{name} حذف شده: این تابع یک زیرمجموعه‌ی ژنی را که روی همین داده انتخاب شده بود، با CV روی "
+    "همین داده ارزیابی می‌کرد (Data Leakage / selection bias). برای ارزیابی معتبر از "
+    "src.nested_cv.run_nested استفاده کنید (برای حالت «K ژن برتر SHAP» آرگومان top_k را بدهید)."
+)
 
 
-def evaluate_final_subset(X, y, genes, svm_cfg, n_repeats=5, n_splits=None):
-    """
-    ارزیابی نهایی زیرمجموعه‌ی انتخاب‌شده به سبک جداول مقاله:
-    Highest / Average / Lowest روی چند تکرار مستقل از کراس‌ولیدیشن.
-    """
-    if len(genes) < 2:
-        return {"highest": 0.0, "average": 0.0, "lowest": 0.0}
+def evaluate_topk_subset(*args, **kwargs):
+    raise RuntimeError(_LEGACY_EVAL_MSG.format(name="evaluate_topk_subset"))
 
-    X_subset = X[genes]
-    if n_splits is None:
-        _, counts = np.unique(y, return_counts=True)
-        n_splits = max(2, min(10, int(counts.min())))
 
-    rskf = RepeatedStratifiedKFold(n_splits=n_splits, n_repeats=n_repeats, random_state=1)
-    clf = make_svm(**svm_cfg)
-    fold_scores = cross_val_score(clf, X_subset, y, cv=rskf, n_jobs=-1)
-
-    # میانگین هر "تکرار" (repeat) رو جدا حساب می‌کنیم تا شبیه ۳۰-run مقاله بشه
-    per_repeat = fold_scores.reshape(n_repeats, n_splits).mean(axis=1)
-    return {
-        "highest": float(per_repeat.max()),
-        "average": float(per_repeat.mean()),
-        "lowest": float(per_repeat.min()),
-    }
+def evaluate_final_subset(*args, **kwargs):
+    raise RuntimeError(_LEGACY_EVAL_MSG.format(name="evaluate_final_subset"))

@@ -1,130 +1,106 @@
 """
-Ablation Study — اثر هر جزء از SHAP-RIME-LF رو جداگانه اندازه می‌گیره.
+Ablation Study — با همون پروتکل nested CV و *همون بودجه‌ی* آزمایش اصلی (پاسخ به ایراد ۲-۳).
 
-چهار حالت تست می‌شه:
-  1) Full (SHAP-RIME-LF)      — فیلتر SHAP + RIME-LF + کانفیگ خودکار SVM (روش کامل)
-  2) w/o SHAP                 — فیلتر SHAP با انتخاب تصادفی ژن جایگزین می‌شه (بقیه ثابت)
-  3) w/o Lévy Flight          — RIME-LF با RIME خام (بدون Lévy Flight) جایگزین می‌شه (بقیه ثابت)
-  4) w/o Auto-Config          — کانفیگ خودکار SVM با یه تنظیم ثابت (rbf, C=1.0) جایگزین می‌شه (بقیه ثابت)
+چهار حالت (همه دقیقاً با یک بودجه، یک seed ها و یک fold ها):
+  full        — SHAP + RIME-LF + کانفیگ خودکار SVM (روش کامل)
+  no_shap     — فیلتر تصادفی ۶۰ ژن به‌جای SHAP
+  no_levy     — RIME خام (بدون Lévy Flight)
+  no_autocfg  — SVM ثابت (rbf, C=1) به‌جای انتخاب خودکار
 
-⚠️ به‌خاطر محدودیت زمانی، این اسکریپت فقط روی یه زیرمجموعه‌ی نماینده از دیتاست‌ها
-اجرا می‌شه (نه هر ۱۴ تا) — طبق DATASETS_SUBSET پایین. اگه وقت داری همه‌ی ۱۴ تا رو
-اضافه کن، ولی همین ۴-۵ تا هم برای نشون‌دادن روند (کدوم جزء مهم‌تره) کافیه.
+حالت full از همون چک‌پوینت‌های main.py خونده می‌شه (اگه قبلاً اجرا شده باشه) و دوباره حساب نمی‌شه.
 
 اجرا:
-    python run_ablation.py
+    python run_ablation.py                       # همه‌ی ۱۴ دیتاست، ۱۰ run
+    python run_ablation.py Colon.arff --runs 30  # دیتاست/تعداد run دلخواه
 
-خروجی: outputs/ablation_results.csv (میانگین روی دیتاست‌های تست‌شده، برای هر ۴ حالت)
+همه‌ی حالت‌ها از src/nested_cv.py استفاده می‌کنن: فیلتر (SHAP یا تصادفی)، کرنل و جستجو فقط روی Outer
+Train هر fold؛ Outer Test فقط برای پیش‌بینی. fold های بیرونی برای همه‌ی حالت‌ها یکسان‌اند (seed=1000·r)
+پس Wilcoxon جفت‌شده بین run ها معتبره.
+
+خروجی: outputs_nested_30runs/ablation_results.csv (هر دیتاست × حالت) و ablation_per_run.csv
+(هر run جدا — برای Wilcoxon بین full و هر حالت حذف‌شده).
 """
 
 import os
-import numpy as np
+import sys
+import argparse
 import pandas as pd
+from scipy.stats import wilcoxon
 
+sys.stdout.reconfigure(encoding="utf-8")
+
+from main import DATASET_FILES, OUTPUT_DIR, CFG, QUICK_CFG
 from src.data_loader import load_and_clean_data
-from src.shapley_filter import get_kSV_features
-from src.optimizers.common import auto_select_kernel, evaluate_final_subset
+from src.nested_cv import run_nested, METRIC_KEYS
 from src.optimizers.rime_lf_optimizer import RIMELF_Optimizer
 from src.optimizers.rime_only_optimizer import RIMEOnly_Optimizer
 
-# ===================== تنظیمات =====================
-# ⚠️ اگه وقت داری، بقیه‌ی دیتاست‌ها رو هم اضافه کن؛ این‌ها فقط یه زیرمجموعه‌ی
-# نماینده‌ان (ترکیبی از دیتاست کوچیک/بزرگ، و اونایی که قبلاً باهاشون کار کردیم)
-DATASETS_SUBSET = ["Colon.arff", "CNS.arff", "Leukemia-3c.csv", "Lung_Cancer.xlsx"]
-
-TOP_N_SHAPLEY = 60
-N_AGENTS = 60
-MAX_ITER = 80
-PATIENCE = 15
-N_RUNS = 2
-PENALTY_COEF = 0.001
-SEARCH_CV_SPLITS = 5
-SEARCH_CV_REPEATS = 2
-N_TOP_CANDIDATES = 3
 FIXED_SVM_CFG = {"kernel": "rbf", "C": 1.0, "gamma": "scale", "class_weight": None}
 
-
-def run_variant(X_reduced, y, dataset_name, svm_cfg, optimizer_class, n_runs=N_RUNS):
-    """یک run_pipeline ساده‌شده، برای استفاده‌ی مجدد بین حالت‌های ablation."""
-    run_averages = []
-    for run_idx in range(n_runs):
-        seed = 1000 * (run_idx + 1)
-        optimizer = optimizer_class(
-            X_reduced, y, svm_cfg=svm_cfg, n_wolves=N_AGENTS, max_iter=MAX_ITER,
-            penalty_coef=PENALTY_COEF, n_jobs=-1, verbose=False, seed=seed,
-            patience=PATIENCE, search_cv_splits=SEARCH_CV_SPLITS,
-            search_cv_repeats=SEARCH_CV_REPEATS, n_top_candidates=N_TOP_CANDIDATES,
-        )
-        genes, fitness, history, top_candidates = optimizer.optimize()
-        best_genes, _ = top_candidates[0]
-        metrics = evaluate_final_subset(X_reduced, y, best_genes, svm_cfg, n_repeats=10)
-        run_averages.append(metrics["average"])
-    return float(np.mean(run_averages)), float(np.mean([len(best_genes)]))
+VARIANTS = {
+    "full":       dict(filter_mode="shap",   optimizer_class=RIMELF_Optimizer,  fixed_svm_cfg=None),
+    "no_shap":    dict(filter_mode="random", optimizer_class=RIMELF_Optimizer,  fixed_svm_cfg=None),
+    "no_levy":    dict(filter_mode="shap",   optimizer_class=RIMEOnly_Optimizer, fixed_svm_cfg=None),
+    "no_autocfg": dict(filter_mode="shap",   optimizer_class=RIMELF_Optimizer,  fixed_svm_cfg=FIXED_SVM_CFG),
+}
 
 
-def random_filter(X, y, top_n, seed=42):
-    """جایگزین فیلتر SHAP برای حالت w/o SHAP — انتخاب کاملاً تصادفی ژن."""
-    rng = np.random.default_rng(seed)
-    idx = rng.choice(X.shape[1], size=min(top_n, X.shape[1]), replace=False)
-    return X.columns[idx].tolist()
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("datasets", nargs="*")
+    ap.add_argument("--runs", type=int, default=10)
+    ap.add_argument("--output-dir", default=OUTPUT_DIR)
+    ap.add_argument("--quick", action="store_true", help="بودجه‌ی خیلی کم — فقط تست اجرای کد")
+    args = ap.parse_args(argv)
+    cfg = QUICK_CFG if args.quick else CFG
+    out_dir = args.output_dir
+    files = args.datasets or DATASET_FILES
+    ckpt_dir = os.path.join(out_dir, "run_checkpoints")
+    os.makedirs(out_dir, exist_ok=True)
 
-
-def main():
-    os.makedirs("outputs", exist_ok=True)
-    rows = []
-
-    for filename in DATASETS_SUBSET:
-        filepath = f"data/{filename}"
-        if not os.path.exists(filepath):
-            print(f"❌ '{filepath}' پیدا نشد — رد شد.")
+    rows, per_run = [], []
+    for filename in files:
+        path = f"data/{filename}"
+        if not os.path.exists(path):
+            print(f"❌ '{path}' پیدا نشد — رد شد.")
             continue
-
-        print(f"\n{'='*60}\n📁 {filename}\n{'='*60}")
-        X, y, _ = load_and_clean_data(filepath)
-
-        # فیلتر SHAP معمولی (برای Full، w/o Lévy Flight، و w/o Auto-Config)
-        shap_genes, _ = get_kSV_features(X, y, top_n=TOP_N_SHAPLEY)
-        X_shap = X[shap_genes]
-
-        # فیلتر تصادفی (فقط برای w/o SHAP)
-        rand_genes = random_filter(X, y, TOP_N_SHAPLEY)
-        X_rand = X[rand_genes]
-
-        # کانفیگ خودکار SVM (برای Full، w/o SHAP، w/o Lévy Flight)
-        auto_cfg = auto_select_kernel(X_shap, y, verbose=False)
-
-        print("▶️  Full (SHAP + RIME-LF + Auto-Config) ...")
-        acc_full, ngenes_full = run_variant(X_shap, y, filename, auto_cfg, RIMELF_Optimizer)
-        print(f"   acc={acc_full*100:.2f}% genes={ngenes_full:.0f}")
-
-        print("▶️  w/o SHAP (random filter + RIME-LF + Auto-Config) ...")
-        acc_noshap, ngenes_noshap = run_variant(X_rand, y, filename, auto_cfg, RIMELF_Optimizer)
-        print(f"   acc={acc_noshap*100:.2f}% genes={ngenes_noshap:.0f}")
-
-        print("▶️  w/o Lévy Flight (SHAP + RIME-only + Auto-Config) ...")
-        acc_norime, ngenes_norime = run_variant(X_shap, y, filename, auto_cfg, RIMEOnly_Optimizer)
-        print(f"   acc={acc_norime*100:.2f}% genes={ngenes_norime:.0f}")
-
-        print("▶️  w/o Auto-Config (SHAP + RIME-LF + fixed SVM) ...")
-        acc_nocfg, ngenes_nocfg = run_variant(X_shap, y, filename, FIXED_SVM_CFG, RIMELF_Optimizer)
-        print(f"   acc={acc_nocfg*100:.2f}% genes={ngenes_nocfg:.0f}")
-
-        rows.append({"Dataset": filename, "Variant": "Full (SHAP-RIME-LF)", "Accuracy": acc_full*100, "Genes": ngenes_full})
-        rows.append({"Dataset": filename, "Variant": "w/o SHAP filter", "Accuracy": acc_noshap*100, "Genes": ngenes_noshap})
-        rows.append({"Dataset": filename, "Variant": "w/o Lévy Flight", "Accuracy": acc_norime*100, "Genes": ngenes_norime})
-        rows.append({"Dataset": filename, "Variant": "w/o Auto-Config", "Accuracy": acc_nocfg*100, "Genes": ngenes_nocfg})
-
-        pd.DataFrame(rows).to_csv("outputs/ablation_results.csv", index=False)
+        X, y, _ = load_and_clean_data(path)   # خام؛ پیش‌پردازش فقط داخل fold
+        full_acc = None
+        for name, kw in VARIANTS.items():
+            print(f"\n{'=' * 60}\n📁 {filename} | {name}\n{'=' * 60}")
+            res = run_nested(X, y, filename, cfg, n_runs=args.runs, variant=name,
+                             checkpoint_dir=ckpt_dir, **kw)
+            s = res["summary"]
+            accs = [r["accuracy"] for r in res["runs"]]
+            row = {"Dataset": filename, "Variant": name, "N Runs": s["n_runs"]}
+            for k in METRIC_KEYS:
+                row[f"{k}_mean"] = round(s[f"{k}_mean"], 6)
+                row[f"{k}_std"] = round(s[f"{k}_std"], 6)
+            row["mean_n_genes"] = round(s["mean_n_genes_mean"], 2)
+            row["fitness_evals_per_run"] = int(s["n_fitness_evals_mean"])
+            row["time_total_min_per_run"] = round(s["time_total_s_mean"] / 60, 2)
+            if name == "full":
+                full_acc = accs
+                row["wilcoxon_p_vs_full"] = ""
+            else:
+                try:
+                    row["wilcoxon_p_vs_full"] = round(float(wilcoxon(full_acc, accs).pvalue), 5)
+                except ValueError:   # همه‌ی اختلاف‌ها صفر
+                    row["wilcoxon_p_vs_full"] = 1.0
+            rows.append(row)
+            for r in res["runs"]:
+                per_run.append({"Dataset": filename, "Variant": name, "Run": r["run"],
+                                **{k: round(r[k], 6) for k in METRIC_KEYS},
+                                "mean_n_genes": r["mean_n_genes"]})
+            pd.DataFrame(rows).to_csv(os.path.join(out_dir, "ablation_results.csv"), index=False)
+            pd.DataFrame(per_run).to_csv(os.path.join(out_dir, "ablation_per_run.csv"), index=False)
 
     df = pd.DataFrame(rows)
-    print("\n" + "📊"*15)
-    print("   خلاصه: میانگین روی همه‌ی دیتاست‌های تست‌شده")
-    print("📊"*15)
-    summary = df.groupby("Variant")[["Accuracy", "Genes"]].mean().round(2)
-    summary = summary.reindex(["Full (SHAP-RIME-LF)", "w/o SHAP filter", "w/o Lévy Flight", "w/o Auto-Config"])
-    print(summary)
-    summary.to_csv("outputs/ablation_summary.csv")
-    print("\n💾 ذخیره شد: outputs/ablation_results.csv و outputs/ablation_summary.csv")
+    if not df.empty and "accuracy_mean" in df:
+        print("\n" + "📊" * 15)
+        print(df.groupby("Variant")[["accuracy_mean", "macro_f1_mean", "mcc_mean", "mean_n_genes"]]
+              .mean().reindex(list(VARIANTS)).round(4))
+    return df
 
 
 if __name__ == "__main__":

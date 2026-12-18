@@ -1,10 +1,41 @@
 import pandas as pd
 import numpy as np
-from sklearn.preprocessing import LabelEncoder, StandardScaler
+from sklearn.preprocessing import LabelEncoder
 from io import StringIO
 
 
-def load_and_clean_data(filepath):
+def _make_unique(names):
+    """اسم ستون‌های تکراری رو یکتا می‌کنه (name, name__dup1, name__dup2, ...).
+    دلیل: Colon.arff ۹۱ اسم ژن تکراری داره؛ انتخاب ستون با اسم (X[genes]) در pandas همه‌ی
+    ستون‌های هم‌نام رو برمی‌داشت، پس مدل نهایی روی ستون‌هایی غیر از زیرمجموعه‌ی ارزیابی‌شده
+    آموزش می‌دید و ژن‌های گزارش‌شده مبهم بودن."""
+    seen, out = {}, []
+    for n in names:
+        if n in seen:
+            seen[n] += 1
+            out.append(f"{n}__dup{seen[n]}")
+        else:
+            seen[n] = 0
+            out.append(n)
+    return out
+
+
+def load_and_clean_data(filepath, scale=False):
+    """فقط خوندن و تمیز کردن *ساختاری* داده (بدون هیچ آماره‌ای از نمونه‌ها):
+        - پیدا کردن ستون کلاس، حذف ردیف‌های بدون برچسب، LabelEncoder
+        - نگه داشتن ستون‌های عددی، یکتا کردن اسم ستون‌های تکراری
+    خروجی X خامه: NaN پر نمی‌شه، ژن‌های بدون واریانس حذف نمی‌شن و scaling انجام نمی‌شه.
+    همه‌ی این کارها حالا فقط داخل هر fold و فقط با آماره‌های Outer Train انجام می‌شن
+    (src/preprocessing.py -> FoldPreprocessor، صدا زده‌شده از src/nested_cv.py).
+
+    scale=True (رفتار قدیمی: imputation + حذف ژن بدون واریانس + StandardScaler روی *کل* داده،
+    یعنی آماره‌های نمونه‌های تست وارد پیش‌پردازش می‌شد) دیگه پشتیبانی نمی‌شه و خطا می‌ده."""
+    if scale:
+        raise ValueError(
+            "load_and_clean_data(scale=True) حذف شده: imputation/scaling روی کل داده باعث نشت "
+            "اطلاعات نمونه‌های تست می‌شه. داده رو خام بخونید (scale=False) و پیش‌پردازش رو با "
+            "src.preprocessing.FoldPreprocessor فقط روی داده‌ی آموزشی fit کنید."
+        )
     print(f"📂 Loading file: {filepath}")
 
     if filepath.endswith('.arff'):
@@ -114,18 +145,15 @@ def load_and_clean_data(filepath):
     X = df.drop(columns=[target_col])
     X = X.select_dtypes(include=[np.number])
 
-    X = X.dropna(axis=1, how='all')
-    X = X.fillna(X.mean())
+    n_dup = int(pd.Index(X.columns).duplicated().sum())
+    if n_dup:
+        X.columns = _make_unique(list(X.columns))
+        print(f"⚠️ Warning: {n_dup} duplicated gene names made unique with a '__dupK' suffix")
 
-    # حذف ژن‌هایی که واریانس صفر دارن (هیچ اطلاعاتی نمی‌دن و باعث خطای SVM می‌شن)
-    zero_var_cols = X.columns[X.std(axis=0) == 0]
-    if len(zero_var_cols) > 0:
-        X = X.drop(columns=zero_var_cols)
-        print(f"🧹 Removed {len(zero_var_cols)} zero-variance genes")
-
-    scaler = StandardScaler()
-    X_scaled = scaler.fit_transform(X)
-    X_final = pd.DataFrame(X_scaled, columns=X.columns)
+    # ⚠️ حذف ژن‌های کاملاً خالی (all-NaN)، imputation، حذف ژن‌های بدون واریانس و scaling عمداً
+    # اینجا (روی کل داده، قبل از split) انجام *نمی‌شن* — همه داخل fold و فقط روی Outer Train
+    # (src/preprocessing.py).
+    X_final = X.reset_index(drop=True).astype(float)
 
     print(f"✅ Cleaned Classes: {np.unique(y)} -> {le.classes_}")
     print(f"✨ Final Data Shape: {X_final.shape}")

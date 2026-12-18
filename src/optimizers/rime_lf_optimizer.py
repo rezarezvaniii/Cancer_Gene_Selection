@@ -52,7 +52,7 @@ class RIMELF_Optimizer:
     def __init__(self, X, y, svm_cfg, n_wolves=30, max_iter=60,
                  penalty_coef=0.01, n_jobs=-1, verbose=True, seed=None,
                  patience=30, search_cv_splits=5, search_cv_repeats=2,
-                 n_top_candidates=5):
+                 n_top_candidates=5, groups=None):
         self.X = X
         self.y = y
         self.n_wolves = n_wolves
@@ -62,7 +62,8 @@ class RIMELF_Optimizer:
         self.verbose = verbose
         self.rng = np.random.default_rng(seed)
         self.cache = FitnessCache(X, y, svm_cfg, penalty_coef, self.n_features,
-                                   cv_splits=search_cv_splits, cv_repeats=search_cv_repeats)
+                                   cv_splits=search_cv_splits, cv_repeats=search_cv_repeats,
+                                   groups=groups)  # groups: نمونه‌های تکراری با هم در یک fold داخلی
         self.patience = patience
         self.n_top_candidates = n_top_candidates
 
