@@ -53,7 +53,11 @@ def main():
     def _main():
         main_mod.main(["SRBCT.arff", "--runs", "1", "--quick", "--output-dir", tmp])
         s = pd.read_csv(os.path.join(tmp, "summary.csv"))
-        assert (s["Protocol"] == "nested-v2").all(), s
+        from src.nested_cv import PROTOCOL_VERSION
+        assert (s["Protocol"] == f"nested-v{PROTOCOL_VERSION}").all(), s
+        assert "auc_fold_level (mean ± std over all R×K outer folds)" in s.columns
+        pr = pd.read_csv(os.path.join(tmp, "per_run_results.csv"))
+        assert {"auc", "auc_fold_std", "n_auc_folds_valid", "n_auc_folds_invalid"} <= set(pr.columns)
     ok["main.py (SRBCT, replicate pair)"] = run("main.py", _main)
 
     ok["run_ablation.py"] = run("run_ablation.py", lambda: run_ablation.main(

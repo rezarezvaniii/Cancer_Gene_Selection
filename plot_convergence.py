@@ -98,7 +98,8 @@ def main(argv=None):
 
     print("🔍 فیلتر SHAP (فقط Outer Train)...")
     top_genes, _ = get_kSV_features(Xtr, ytr, top_n=TOP_N_SHAPLEY, seed=fold_seed)
-    X_reduced = Xtr[top_genes]
+    # ستون‌های خام استخر: پیش‌پردازش در هر fold داخلی فقط روی Inner Train fit می‌شه (همون nested_cv)
+    X_reduced = X.iloc[train_idx][top_genes]
 
     print("⚙️  انتخاب خودکار کرنل SVM (فقط Outer Train، مشترک بین همه‌ی الگوریتم‌ها)...")
     svm_cfg = auto_select_kernel(X_reduced, ytr, verbose=False, groups=groups_tr)

@@ -9,7 +9,7 @@
     ۶۰ ژن، انتخاب کرنل و انتخاب زیرمجموعه‌ی نهایی دیده شده بودن (selection bias؛
     Ambroise & McLachlan, PNAS 2002).
 
-پروتکل (نسخه‌ی ۲، PROTOCOL_VERSION) — برای هر یک از R اجرای مستقل:
+پروتکل (نسخه‌ی ۳، PROTOCOL_VERSION) — برای هر یک از R اجرای مستقل:
     seed_r = 1000 * r
     تقسیم داده به K=5 fold بیرونی طبقه‌بندی‌شده (StratifiedKFold، random_state=seed_r؛ اگه
     دیتاست نمونه‌ی تکراری داشته باشه StratifiedGroupKFold تا دو نسخه‌ی یک نمونه هیچ‌وقت در
@@ -17,22 +17,32 @@
     برای هر fold بیرونی k:
         fit_fold_model(Outer Train)   <- فقط X و y آموزشی به این تابع داده می‌شه؛ تست اصلاً
                                          پارامترش نیست:
-            1) FoldPreprocessor: حذف ژن all-NaN / imputation / حذف ژن بدون واریانس / z-score
-               — همه با آماره‌های train
-            2) Random Forest + TreeSHAP فقط روی train  -> ۶۰ ژن برتر
-            3) انتخاب کرنل/C/class_weight SVM با CV داخلی روی train (scaler داخل هر fold داخلی)
-            4) RIME-LF با فیتنس CV داخلی روی train  -> زیرمجموعه‌ی با بالاترین فیتنس جستجو
-            5) SVM نهایی روی کل train با همون زیرمجموعه
+            1) FoldPreprocessor روی کل Outer Train (حذف ژن all-NaN / imputation / حذف ژن بدون
+               واریانس / z-score) — فقط ورودی فیلتر SHAP
+            2) Random Forest + TreeSHAP فقط روی Outer Train  -> ۶۰ ژن برتر (استخر)
+            3) انتخاب کرنل/C/class_weight SVM با CV داخلی روی ستون‌های *خام* استخر
+            4) RIME-LF با فیتنس CV داخلی روی ستون‌های *خام* استخر
+               در 3 و 4، مدل هر fold داخلی Pipeline[FoldPreprocessor, SVC] است: پیش‌پردازش
+               فقط روی Inner Train همون fold fit و روی Inner Validation فقط اعمال می‌شه.
+            5) مدل نهایی Pipeline[FoldPreprocessor, SVC] روی کل Outer Train (ستون‌های خام ژن‌های
+               انتخاب‌شده) — پیش‌پردازش این مدل فقط از Outer Train میاد
         FoldModel.predict(Outer Test) <- تنها استفاده از تست: اعمال پیش‌پردازش ذخیره‌شده و پیش‌بینی
-    پیش‌بینی‌های out-of-fold هر K fold کنار هم -> هر نمونه دقیقاً یک بار، توسط مدلی که اون رو
-    ندیده، پیش‌بینی شده -> معیارهای اون run (Accuracy, Balanced Acc, Macro-F1, MCC,
-    Sensitivity, Specificity, AUC). عدد گزارش‌شده = میانگین ± انحراف معیار روی R run.
+    معیارهای برچسبی (Accuracy, Balanced Acc, Macro-F1, MCC, Sensitivity, Specificity): از
+    پیش‌بینی‌های out-of-fold هر K fold کنار هم (هر نمونه دقیقاً یک بار، توسط مدلی که اون رو ندیده).
+    AUC: برای هر fold بیرونی *جدا* (برچسب‌ها و decision_function همون fold) حساب می‌شه، چون
+    خروجی decision_function مدل‌های SVM مستقل مقیاس یکسانی ندارن و کنار هم گذاشتنشون معتبر نیست؛
+    AUC هر run = میانگین AUC fold ها (± انحراف معیار بین fold ها). fold ای که AUC براش تعریف
+    نشده (کلاسی در تستش نیست) NaN ثبت و شمرده می‌شه، با عدد دیگه‌ای جایگزین نمی‌شه.
+    عدد گزارش‌شده = میانگین ± انحراف معیار روی R run.
 
 تغییرات نسخه‌ی ۲ نسبت به نسخه‌ی ۱ (چک‌پوینت‌های نسخه‌ی ۱ دوباره استفاده نمی‌شن):
     - حذف ژن‌های بدون واریانس/all-NaN از data_loader (قبل از split) به داخل fold منتقل شد
     - scaler در CV داخلی (فیتنس و انتخاب کرنل) داخل هر fold داخلی fit می‌شه
     - تشخیص و گروه‌بندی نمونه‌های تکراری (هم‌پوشانی train/test)
     - اسم ستون‌های تکراری یکتا شد (Colon: ۹۱ اسم تکراری)
+تغییرات نسخه‌ی ۳ نسبت به نسخه‌ی ۲:
+    - کل پیش‌پردازش CV داخلی (نه فقط scaler) داخل هر fold داخلی و روی Inner Train fit می‌شه
+    - AUC به‌صورت fold-wise (به‌جای AUC تجمیعی از decision_function مدل‌های مختلف)
 """
 
 import os
@@ -51,7 +61,7 @@ from .optimizers.common import (auto_select_kernel, make_model, adaptive_n_split
 from .optimizers.rime_lf_optimizer import RIMELF_Optimizer
 
 
-PROTOCOL_VERSION = 2
+PROTOCOL_VERSION = 3
 
 METRIC_KEYS = ["accuracy", "balanced_accuracy", "macro_f1", "mcc",
                "sensitivity", "specificity", "auc"]
@@ -67,9 +77,8 @@ def random_filter(columns, top_n, seed):
 # ----------------------------------------------------------------------------------------
 # معیارها
 # ----------------------------------------------------------------------------------------
-def compute_metrics(y_true, y_pred, scores, n_classes):
-    """scores: خروجی decision_function (برای AUC). برای چندکلاسه، AUC = میانگین macro از
-    AUC های one-vs-rest هر کلاس (هر ستون decision_function با shape='ovr' برای کلاس خودش)."""
+def compute_metrics(y_true, y_pred, n_classes):
+    """معیارهای برچسبی روی پیش‌بینی‌های out-of-fold (AUC جداست: fold_auc / aggregate_fold_auc)."""
     labels = np.arange(n_classes)
     cm = confusion_matrix(y_true, y_pred, labels=labels)
     tp = np.diag(cm).astype(float)
@@ -84,19 +93,9 @@ def compute_metrics(y_true, y_pred, scores, n_classes):
         # کلاس مثبت = برچسب ۱ (بعد از LabelEncoder، ترتیب الفبایی اسم کلاس‌ها — اسم کلاس‌ها در
         # خروجی ذخیره می‌شه). recall تک‌تک کلاس‌ها هم جدا ذخیره می‌شه (per_class_recall).
         sensitivity, specificity = float(sens[1]), float(spec[1])
-        try:
-            auc = float(roc_auc_score(y_true, scores))
-        except ValueError:
-            auc = float("nan")
     else:
-        # چندکلاسه: میانگین macro one-vs-rest
+        # چندکلاسه: میانگین macro
         sensitivity, specificity = float(np.nanmean(sens)), float(np.nanmean(spec))
-        aucs = []
-        for k in labels:
-            yk = (y_true == k).astype(int)
-            if 0 < yk.sum() < len(yk):
-                aucs.append(roc_auc_score(yk, scores[:, k]))
-        auc = float(np.mean(aucs)) if aucs else float("nan")
 
     return {
         "accuracy": float(accuracy_score(y_true, y_pred)),
@@ -105,8 +104,43 @@ def compute_metrics(y_true, y_pred, scores, n_classes):
         "mcc": float(matthews_corrcoef(y_true, y_pred)),
         "sensitivity": sensitivity,
         "specificity": specificity,
-        "auc": auc,
         "per_class_recall": [float(v) for v in sens],
+    }
+
+
+def fold_auc(y_true, scores, n_classes, model_classes=None):
+    """ROC-AUC یک fold بیرونی، فقط با برچسب‌ها و decision_function همون fold.
+
+    دوکلاسه: roc_auc_score(y, score) — score مثبت = کلاس با برچسب ۱.
+    چندکلاسه: میانگین macro از AUC های one-vs-rest *همه‌ی* n_classes کلاس (ستون k از
+    decision_function با shape='ovr' برای کلاس k) — همون تعریف قبلی، ولی fold به fold.
+    اگه AUC تعریف‌شده نباشه (کلاسی در تست این fold نیست، یا مدل این fold همه‌ی کلاس‌ها رو در
+    آموزش ندیده) NaN برمی‌گرده — هیچ عدد جایگزینی ساخته نمی‌شه."""
+    y_true = np.asarray(y_true)
+    scores = np.asarray(scores, dtype=float)
+    labels = np.arange(n_classes)
+    if model_classes is not None and not np.array_equal(np.asarray(model_classes), labels):
+        return float("nan")
+    if not np.all(np.isin(labels, y_true)):
+        return float("nan")
+    if not np.all(np.isfinite(scores)):
+        return float("nan")
+    if n_classes == 2:
+        return float(roc_auc_score(y_true, scores))
+    if scores.ndim != 2 or scores.shape[1] != n_classes:
+        return float("nan")
+    return float(np.mean([roc_auc_score((y_true == k).astype(int), scores[:, k]) for k in labels]))
+
+
+def aggregate_fold_auc(aucs):
+    """میانگین و انحراف معیار (ddof=1) AUC های fold-level معتبر + تعداد fold های معتبر/نامعتبر."""
+    v = np.asarray(aucs, dtype=float)
+    valid = v[~np.isnan(v)]
+    return {
+        "auc": float(valid.mean()) if len(valid) else float("nan"),
+        "auc_fold_std": float(valid.std(ddof=1)) if len(valid) > 1 else float("nan"),
+        "n_auc_folds_valid": int(len(valid)),
+        "n_auc_folds_invalid": int(len(v) - len(valid)),
     }
 
 
@@ -114,7 +148,9 @@ def compute_metrics(y_true, y_pred, scores, n_classes):
 # آموزش داخل یک fold بیرونی — فقط با Outer Train
 # ----------------------------------------------------------------------------------------
 class FoldModel:
-    """همه‌ی چیزهایی که از Outer Train یاد گرفته شده. predict تنها جاییه که Outer Test مصرف می‌شه."""
+    """همه‌ی چیزهایی که از Outer Train یاد گرفته شده. predict تنها جاییه که Outer Test مصرف می‌شه.
+    clf = Pipeline[FoldPreprocessor, SVC] که روی ستون‌های خام ژن‌های انتخاب‌شده‌ی Outer Train fit
+    شده؛ preprocessor = پیش‌پردازش کل Outer Train که فقط ورودی فیلتر SHAP بود (برای گزارش)."""
 
     def __init__(self, preprocessor, pool, svm_cfg, genes, clf, info):
         self.preprocessor = preprocessor
@@ -124,11 +160,8 @@ class FoldModel:
         self.clf = clf
         self.info = info
 
-    def transform(self, X_raw):
-        return self.preprocessor.transform(X_raw)[self.genes]
-
     def predict(self, X_test_raw):
-        Xte = self.transform(X_test_raw)
+        Xte = X_test_raw[self.genes]          # خام؛ پیش‌پردازشِ fit‌شده روی Outer Train داخل clf اعمال می‌شه
         return self.clf.predict(Xte), self.clf.decision_function(Xte)
 
 
@@ -141,7 +174,7 @@ def fit_fold_model(X_train_raw, y_train, seed, cfg, filter_mode="shap",
            انتخاب می‌شه (برای آزمایش «تعداد ژن ثابت»)."""
     y_train = np.asarray(y_train)
 
-    # 1) پیش‌پردازش — فقط آماره‌های train
+    # 1) پیش‌پردازش کل Outer Train — فقط برای ورودی فیلتر (SHAP/تصادفی)
     prep = FoldPreprocessor().fit(X_train_raw)
     Xtr = prep.transform(X_train_raw)
 
@@ -154,7 +187,9 @@ def fit_fold_model(X_train_raw, y_train, seed, cfg, filter_mode="shap",
     else:
         raise ValueError(filter_mode)
     t_filter = time.perf_counter() - t0
-    Xtr_p = Xtr[pool]
+    # ستون‌های *خام* استخر: CV داخلی (کرنل و فیتنس) پیش‌پردازش رو در هر fold داخلی فقط روی
+    # Inner Train fit می‌کنه (make_model = Pipeline[FoldPreprocessor, SVC])
+    Xtr_p = X_train_raw[pool]
 
     # 3) کانفیگ SVM — فقط با CV داخلی روی train
     t0 = time.perf_counter()
@@ -184,7 +219,7 @@ def fit_fold_model(X_train_raw, y_train, seed, cfg, filter_mode="shap",
         n_evals = len(opt.cache.cache)
     t_search = time.perf_counter() - t0
 
-    # 5) مدل نهایی روی کل train
+    # 5) مدل نهایی روی کل Outer Train (پیش‌پردازش داخل Pipeline، فقط با آماره‌های Outer Train)
     clf = make_model(svm_cfg).fit(Xtr_p[genes], y_train)
 
     info = {
@@ -224,8 +259,10 @@ def _run_fold(X, y, train_idx, test_idx, seed, cfg, filter_mode, optimizer_class
     model = fit_fold_model(X.iloc[train_idx], y[train_idx], seed, cfg, filter_mode,
                            optimizer_class, fixed_svm_cfg, groups_train=groups_train, top_k=top_k)
 
-    # تنها استفاده از Outer Test: پیش‌بینی
+    # تنها استفاده از Outer Test: پیش‌بینی، و بعد معیارهای همین fold
     pred, dec = model.predict(X.iloc[test_idx])
+    n_classes = int(len(np.unique(y)))
+    auc = fold_auc(y[test_idx], dec, n_classes, model_classes=model.clf.classes_)
 
     return {
         "test_idx": test_idx.tolist(),
@@ -235,6 +272,7 @@ def _run_fold(X, y, train_idx, test_idx, seed, cfg, filter_mode, optimizer_class
         "n_genes": len(model.genes),
         "svm_cfg": model.svm_cfg,
         "fold_test_accuracy": float(np.mean(pred == y[test_idx])),
+        "fold_test_auc": auc,
         **model.info,
     }
 
@@ -257,7 +295,6 @@ def run_one(X, y, run_idx, cfg, filter_mode="shap", optimizer_class=RIMELF_Optim
     n_outer = adaptive_n_splits(y, max_splits=cfg["outer_folds"], groups=groups)
 
     y_pred = np.full(len(y), -1)
-    scores = np.zeros(len(y)) if n_classes == 2 else np.zeros((len(y), n_classes))
     folds = []
     t_run = time.perf_counter()
     for k, (tr, te) in enumerate(outer_splits(y, n_outer, seed, groups)):
@@ -266,10 +303,9 @@ def run_one(X, y, run_idx, cfg, filter_mode="shap", optimizer_class=RIMELF_Optim
         if np.any(y_pred[te] != -1):
             raise AssertionError("یک نمونه بیش از یک بار در Outer Test قرار گرفت")
         y_pred[te] = f["pred"]
-        scores[te] = np.asarray(f["decision"])
         if verbose:
             print(f"      {tag} run {run_idx} fold {k + 1}/{n_outer}: "
-                  f"test acc={f['fold_test_accuracy'] * 100:.2f}% | "
+                  f"test acc={f['fold_test_accuracy'] * 100:.2f}% | AUC={f['fold_test_auc']:.3f} | "
                   f"inner search fitness={f['inner_search_fitness'] * 100:.2f}% | "
                   f"genes={f['n_genes']} | kernel={f['svm_cfg']['kernel']} | "
                   f"{f['time_filter_s'] + f['time_svm_config_s'] + f['time_search_s']:.0f}s")
@@ -280,13 +316,16 @@ def run_one(X, y, run_idx, cfg, filter_mode="shap", optimizer_class=RIMELF_Optim
     if np.any(y_pred == -1):
         raise AssertionError("بعضی نمونه‌ها هیچ‌وقت در Outer Test پیش‌بینی نشدن")
 
-    metrics = compute_metrics(y, y_pred, scores, n_classes)
+    metrics = compute_metrics(y, y_pred, n_classes)
+    auc_folds = [f["fold_test_auc"] for f in folds]
     return {
         "run": run_idx,
         "seed": seed,
         "protocol_version": PROTOCOL_VERSION,
         "n_outer_folds": n_outer,
         **metrics,
+        **aggregate_fold_auc(auc_folds),     # auc = میانگین AUC fold ها؛ auc_fold_std بین fold ها
+        "auc_folds": auc_folds,
         "mean_n_genes": float(np.mean([f["n_genes"] for f in folds])),
         "mean_inner_search_fitness": float(np.mean([f["inner_search_fitness"] for f in folds])),
         "n_fitness_evals": int(sum(f["n_fitness_evals"] for f in folds)),
@@ -358,7 +397,8 @@ def run_nested(X, y, dataset_name, cfg, n_runs=30, filter_mode="shap",
         if verbose:
             print(f"   ✔️  run {r}: ACC={res['accuracy'] * 100:.2f}% | "
                   f"BalAcc={res['balanced_accuracy'] * 100:.2f}% | F1={res['macro_f1'] * 100:.2f}% | "
-                  f"MCC={res['mcc']:.3f} | AUC={res['auc']:.3f} | genes≈{res['mean_n_genes']:.1f} | "
+                  f"MCC={res['mcc']:.3f} | AUC(fold mean)={res['auc']:.3f}±{res['auc_fold_std']:.3f} | "
+                  f"genes≈{res['mean_n_genes']:.1f} | "
                   f"(inner search fitness={res['mean_inner_search_fitness'] * 100:.2f}%) | "
                   f"{res['time_total_s'] / 60:.1f} min")
         if ckpt:
@@ -384,6 +424,13 @@ def summarize(runs):
         out[f"{k}_min"] = float(np.nanmin(v))
     for k in ("n_fitness_evals", "time_filter_s", "time_svm_config_s", "time_search_s", "time_total_s"):
         out[f"{k}_mean"] = float(np.mean([r[k] for r in runs]))
+    # auc_mean/std بالا: بین run ها (هر run = میانگین AUC fold هاش). اینجا: همه‌ی R×K AUC fold-level
+    out["auc_n_runs_valid"] = int(np.sum(~np.isnan([r["auc"] for r in runs])))
+    agg = aggregate_fold_auc([a for r in runs for a in r.get("auc_folds", [])])
+    out["auc_fold_level_mean"] = agg["auc"]
+    out["auc_fold_level_std"] = agg["auc_fold_std"]
+    out["auc_fold_level_n_valid"] = agg["n_auc_folds_valid"]
+    out["auc_fold_level_n_invalid"] = agg["n_auc_folds_invalid"]
     return out
 
 

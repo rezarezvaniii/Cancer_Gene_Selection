@@ -1,6 +1,20 @@
 # چی عوض شد و چرا
 
-## (جدیدترین) رفع کامل نشت اطلاعات — پروتکل nested نسخه‌ی ۲ (`PROTOCOL_VERSION = 2`)
+## (جدیدترین) پروتکل nested نسخه‌ی ۳ (`PROTOCOL_VERSION = 3`)
+- **پیش‌پردازش داخل CV داخلی:** مدل CV داخلی (فیتنس RIME-LF و انتخاب کرنل) حالا
+  `Pipeline[FoldPreprocessor, SVC]` است و روی ستون‌های *خام* استخر SHAP اجرا می‌شه؛ پس حذف ژن
+  all-NaN، imputation، حذف ژن بدون واریانس و z-score در هر fold داخلی فقط روی Inner Train fit
+  می‌شن و Inner Validation فقط transform می‌شه. (نسخه‌ی ۲ فقط StandardScaler رو داخل fold داشت؛
+  imputation و فیلتر واریانس از کل Outer Train میومد.) مدل نهایی هر fold بیرونی همون Pipeline روی
+  کل Outer Train است. `FoldPreprocessor` حالا estimator سازگار با scikit-learn است (ndarray/DataFrame)
+  و برای ستون ثابت تلرانس عددی داره.
+- **AUC به‌صورت fold-wise:** AUC هر fold بیرونی جدا (برچسب و decision_function همون fold)؛ AUC هر
+  run = میانگین fold ها (`auc`) با `auc_fold_std`؛ fold بدون AUC تعریف‌شده NaN و شمرده می‌شه
+  (`n_auc_folds_valid/invalid`). `summary.csv` ستون `auc_fold_level` (میانگین ± انحراف معیار همه‌ی
+  R×K fold) و `auc_valid_folds` داره. AUC تجمیعی قبلی حذف شد.
+- ۱۶ تست جدید در `tests/test_leakage.py` (مجموع ۳۵).
+
+## رفع کامل نشت اطلاعات — پروتکل nested نسخه‌ی ۲ (`PROTOCOL_VERSION = 2`)
 قانون: Outer Test فقط برای پیش‌بینی و معیار نهایی. همه‌ی یادگیری‌ها در
 `src/nested_cv.fit_fold_model(X_train, y_train, ...)` انجام می‌شن که اصلاً داده‌ی تست نمی‌گیره.
 - `src/data_loader.py`: دیگه هیچ پیش‌پردازشی روی کل داده نمی‌کنه (حذف ژن بدون واریانس و all-NaN،

@@ -166,11 +166,12 @@ class TestInnerCV(unittest.TestCase):
         for tr, te in stratified_splits(y, 4, 2, 42):
             m = make_pipeline(StandardScaler(), SVC(kernel="rbf", C=1.0, gamma="scale",
                                                     random_state=42, tol=1e-4))
+            # بدون NaN/ستون ثابت، FoldPreprocessor همون z-score StandardScaler (ddof=0) رو می‌ده
             m.fit(X.iloc[tr, cols], y[tr])
             accs.append(m.score(X.iloc[te, cols], y[te]))
         expected = np.mean(accs) - 0.01 * len(cols) / 10
         self.assertAlmostEqual(cache._score_one(tuple(cols)), expected, places=12)
-        self.assertIsInstance(make_model(cfg).steps[0][1], StandardScaler)
+        self.assertIsInstance(make_model(cfg).steps[0][1], FoldPreprocessor)
 
 
 # ======================================================================================
@@ -200,9 +201,11 @@ class TestOuterTestIsolation(unittest.TestCase):
         real_kernel = nested_cv.auto_select_kernel
         real_model = nested_cv.make_model
 
-        def spy_fit(self_, X_train):
-            record("preprocessing", X_train)
-            return real_fit(self_, X_train)
+        def spy_fit(self_, X_train, y_=None):
+            # fit های CV داخلی ndarray می‌گیرن (اونا رو تست poison پایین پوشش می‌ده)
+            if isinstance(X_train, pd.DataFrame):
+                record("preprocessing", X_train)
+            return real_fit(self_, X_train, y_)
 
         def spy_shap(X_, y_, **kw):
             record("shap", X_)
@@ -237,8 +240,33 @@ class TestOuterTestIsolation(unittest.TestCase):
                         verbose=False)
 
         stages = [s for s, _ in seen]
-        for st in ("preprocessing", "shap", "kernel", "optimizer", "final_model"):
+        for st in ("shap", "kernel", "optimizer", "final_model"):
             self.assertEqual(stages.count(st), res["n_outer_folds"], st)
+        # Outer-level: یک بار برای ورودی SHAP + یک بار داخل Pipeline مدل نهایی، در هر fold
+        self.assertEqual(stages.count("preprocessing"), 2 * res["n_outer_folds"])
+
+    def test_poisoned_outer_test_never_reaches_any_fit(self):
+        """Outer Test با مقدار ۱e6 «مسموم» می‌شه؛ هیچ fit ای (پیش‌پردازش بیرونی و همه‌ی fit های
+        CV داخلی، SHAP، کرنل، بهینه‌ساز، مدل نهایی) نباید مقداری با این بزرگی ببینه."""
+        X, y = synthetic(n=50, d=60, seed=8)
+        tr, te = nested_cv.outer_splits(y, 5, 1000, None)[0]
+        Xp = X.copy()
+        Xp.iloc[te] = 1e6
+        fits = {"df": 0, "ndarray": 0}
+        real_fit = FoldPreprocessor.fit
+
+        def spy_fit(self_, X_, y_=None):
+            fits["df" if isinstance(X_, pd.DataFrame) else "ndarray"] += 1
+            self.assertLess(np.nanmax(np.abs(np.asarray(X_, dtype=float))), 1e5,
+                            "an outer-test row reached a preprocessing fit")
+            return real_fit(self_, X_, y_)
+
+        with mock.patch.object(FoldPreprocessor, "fit", spy_fit):
+            out = quiet(nested_cv._run_fold, Xp, y, tr, te, 1000, TINY_CFG, "shap",
+                        RIMELF_Optimizer, None)
+        self.assertGreater(fits["ndarray"], 0)     # fit های CV داخلی هم بررسی شدن
+        self.assertEqual(fits["df"], 2)
+        self.assertEqual(len(out["pred"]), len(te))
 
     def test_learning_is_invariant_to_outer_test_content(self):
         """اگه X و y نمونه‌های تست رو کاملاً عوض کنیم، هیچ چیزِ یادگرفته‌شده نباید عوض بشه."""
@@ -259,6 +287,208 @@ class TestOuterTestIsolation(unittest.TestCase):
         import inspect
         params = inspect.signature(nested_cv.fit_fold_model).parameters
         self.assertFalse([p for p in params if "test" in p.lower()])
+
+
+# ======================================================================================
+class TestInnerFoldPreprocessing(unittest.TestCase):
+    """پیش‌پردازش هر fold داخلی فقط روی Inner Train همون fold fit می‌شه."""
+    CFG = {"kernel": "linear", "C": 1.0, "gamma": "scale", "class_weight": None}
+
+    def _data(self, n=40, d=6, seed=0):
+        X, y = synthetic(n=n, d=d, seed=seed)
+        X = X * 3 + 10
+        X.iloc[:, 0] = np.arange(n, dtype=float)       # ستون شناسه: هر ردیف رو یکتا مشخص می‌کنه
+        return X, y
+
+    def _spy(self, sink):
+        real_fit = FoldPreprocessor.fit
+
+        def spy_fit(self_, X_, y_=None):
+            A = np.asarray(X_, dtype=float)
+            res = real_fit(self_, X_, y_)
+            sink.append({"ids": set(A[:, 0].astype(int).tolist()), "n": len(A),
+                         "keep": res.keep_idx_.copy(), "mean": np.asarray(res.mean_).copy(),
+                         "scale": np.asarray(res.scale_).copy(),
+                         "n_const": res.n_dropped_constant_})
+            return res
+        return mock.patch.object(FoldPreprocessor, "fit", spy_fit)
+
+    def test_fitness_preprocessor_fitted_on_inner_train_only(self):
+        X, y = self._data()
+        cache = FitnessCache(X, y, self.CFG, 0.001, 6, cv_splits=4, cv_repeats=2)
+        fits = []
+        with self._spy(fits):
+            cache._score_one((0, 1, 2))
+        self.assertEqual(len(fits), len(cache.cv))
+        for f, (itr, iva) in zip(fits, cache.cv):           # n_jobs=1 → به ترتیب split ها
+            self.assertEqual(f["ids"], set(itr.tolist()))
+            self.assertFalse(f["ids"] & set(iva.tolist()))
+
+    def test_kernel_selection_preprocessor_fitted_on_inner_train_only(self):
+        from src.optimizers.common import auto_select_kernel, adaptive_n_splits
+        X, y = self._data(seed=1)
+        fits = []
+        with self._spy(fits):
+            auto_select_kernel(X.iloc[:, :3], y, verbose=False, n_repeats=2)
+        n_splits = adaptive_n_splits(y, max_splits=5)
+        train_sets = {frozenset(tr.tolist()) for r in range(2)
+                      for tr, _ in stratified_splits(y, n_splits, 1, 100 + r)}
+        self.assertEqual(len(fits), 14 * 2 * n_splits)       # ۱۴ کانفیگ × ۲ تکرار × fold
+        for f in fits:
+            self.assertIn(frozenset(f["ids"]), train_sets)
+            self.assertLess(f["n"], len(y))
+
+    def test_changing_inner_validation_does_not_change_inner_parameters(self):
+        X, y = self._data(seed=2)
+        cache = FitnessCache(X, y, self.CFG, 0.001, 6, cv_splits=4, cv_repeats=1)
+        itr0, iva0 = cache.cv[0]
+        X2 = X.copy()
+        X2.iloc[iva0, 1:] = np.random.default_rng(3).normal(1e4, 1e3, size=(len(iva0), 5))
+        X2.iloc[iva0[0], 2] = np.nan
+        cache2 = FitnessCache(X2, y, self.CFG, 0.001, 6, cv_splits=4, cv_repeats=1)
+        a, b = [], []
+        with self._spy(a):
+            cache._score_one((0, 1, 2, 3))
+        with self._spy(b):
+            cache2._score_one((0, 1, 2, 3))
+        for k in ("keep", "mean", "scale"):
+            np.testing.assert_array_equal(a[0][k], b[0][k])
+        sub = X.iloc[itr0, [0, 1, 2, 3]]
+        np.testing.assert_allclose(a[0]["mean"], sub.mean().to_numpy())
+        np.testing.assert_allclose(a[0]["scale"], sub.std(ddof=0).to_numpy())
+
+    def test_columns_consistent_when_constant_only_in_inner_train(self):
+        X, y = self._data(seed=4)
+        cache = FitnessCache(X, y, self.CFG, 0.001, 6, cv_splits=4, cv_repeats=1)
+        itr0, iva0 = cache.cv[0]
+        X.iloc[itr0, 3] = 5.0                              # ثابت فقط در Inner Train fold اول
+        X.iloc[iva0, 3] = np.linspace(-50, 50, len(iva0))
+        cache = FitnessCache(X, y, self.CFG, 0.001, 6, cv_splits=4, cv_repeats=1)
+        fits = []
+        with self._spy(fits):
+            fit_val = cache._score_one((1, 2, 3))
+        self.assertGreater(fit_val, 0.0)                    # بدون خطا (ستون‌ها سازگار)
+        self.assertEqual(fits[0]["n_const"], 1)
+        p = FoldPreprocessor().fit(X.iloc[itr0, [1, 2, 3]].to_numpy())
+        self.assertEqual(p.transform(X.iloc[iva0, [1, 2, 3]].to_numpy()).shape, (len(iva0), 2))
+
+    def test_inner_imputation_uses_inner_train_mean(self):
+        A = np.array([[1.0, 0], [3.0, 1], [np.nan, 2], [100.0, 3]])
+        p = FoldPreprocessor().fit(A[:3])                   # ردیف آخر (validation) دخالتی نداره
+        self.assertAlmostEqual(p.mean_[0], 2.0)
+        self.assertAlmostEqual(p.transform(np.array([[np.nan, 1.0]]))[0, 0], 0.0)
+
+    def test_pipeline_runs_end_to_end_with_missing_values(self):
+        X, y = synthetic(n=50, d=60, seed=6)
+        rng = np.random.default_rng(1)
+        X = X.mask(rng.random(X.shape) < 0.05)
+        X["all_nan_col"] = np.nan
+        r = quiet(nested_cv.run_one, X, y, 1, TINY_CFG, verbose=False)
+        self.assertTrue(0.0 <= r["accuracy"] <= 1.0)
+        self.assertTrue(np.isfinite(r["auc"]))
+
+
+# ======================================================================================
+class TestFoldwiseAUC(unittest.TestCase):
+    def test_binary_fold_auc_matches_sklearn(self):
+        from sklearn.metrics import roc_auc_score
+        rng = np.random.default_rng(0)
+        y = np.array([0, 1] * 10)
+        s = rng.normal(size=20) + y
+        self.assertAlmostEqual(nested_cv.fold_auc(y, s, 2), roc_auc_score(y, s))
+        self.assertAlmostEqual(nested_cv.fold_auc(y, 1000 * s - 7, 2), roc_auc_score(y, s))
+
+    def test_multiclass_fold_auc_is_macro_ovr(self):
+        from sklearn.metrics import roc_auc_score
+        rng = np.random.default_rng(1)
+        y = np.array([0, 1, 2] * 8)
+        S = rng.normal(size=(24, 3)) + np.eye(3)[y]
+        expected = np.mean([roc_auc_score((y == k).astype(int), S[:, k]) for k in range(3)])
+        self.assertAlmostEqual(nested_cv.fold_auc(y, S, 3), expected)
+
+    def test_undefined_auc_is_nan_not_replaced(self):
+        self.assertTrue(np.isnan(nested_cv.fold_auc(np.zeros(5, int), np.arange(5.0), 2)))
+        y = np.array([0, 1, 0, 1])                         # کلاس ۲ در تست این fold نیست
+        self.assertTrue(np.isnan(nested_cv.fold_auc(y, np.ones((4, 3)), 3)))
+        y = np.array([0, 1, 2, 0, 1, 2])                   # مدل کلاس ۲ رو در آموزش ندیده
+        self.assertTrue(np.isnan(nested_cv.fold_auc(y, np.ones((6, 2)), 3, model_classes=[0, 1])))
+
+    def test_aggregation_mean_std_and_counts(self):
+        agg = nested_cv.aggregate_fold_auc([0.9, 0.8, np.nan, 1.0])
+        self.assertAlmostEqual(agg["auc"], 0.9)
+        self.assertAlmostEqual(agg["auc_fold_std"], np.std([0.9, 0.8, 1.0], ddof=1))
+        self.assertEqual((agg["n_auc_folds_valid"], agg["n_auc_folds_invalid"]), (3, 1))
+        empty = nested_cv.aggregate_fold_auc([np.nan, np.nan])
+        self.assertTrue(np.isnan(empty["auc"]) and np.isnan(empty["auc_fold_std"]))
+        self.assertEqual(empty["n_auc_folds_invalid"], 2)
+
+    def test_foldwise_differs_from_pooled_when_scales_differ(self):
+        """دو fold که هر کدوم کامل جدا می‌کنن (AUC=1) ولی مقیاس decision متفاوت دارن: AUC تجمیعی
+        (روش قبلی) کمتر از ۱ می‌شه؛ fold-wise درست ۱ می‌ده."""
+        from sklearn.metrics import roc_auc_score
+        y1, s1 = np.array([0, 0, 1, 1]), np.array([-1.0, -0.5, 0.5, 1.0])
+        y2, s2 = np.array([0, 0, 1, 1]), np.array([5.0, 6.0, 7.0, 8.0])
+        pooled = roc_auc_score(np.r_[y1, y2], np.r_[s1, s2])
+        agg = nested_cv.aggregate_fold_auc([nested_cv.fold_auc(y1, s1, 2),
+                                            nested_cv.fold_auc(y2, s2, 2)])
+        self.assertLess(pooled, 1.0)
+        self.assertEqual(agg["auc"], 1.0)
+
+    def _check_run_auc(self, n_classes):
+        from sklearn.metrics import roc_auc_score
+        X, y = synthetic(n=60, d=60, signal=1.0, seed=7, n_classes=n_classes)
+        captured = []
+        real = nested_cv._run_fold
+
+        def spy(*a, **kw):
+            f = real(*a, **kw)
+            captured.append((np.asarray(f["test_idx"]), np.asarray(f["decision"])))
+            return f
+        with mock.patch.object(nested_cv, "_run_fold", spy):
+            r = quiet(nested_cv.run_one, X, y, 2, TINY_CFG, verbose=False)
+        manual = []
+        for te, dec in captured:
+            if n_classes == 2:
+                manual.append(roc_auc_score(y[te], dec))
+            else:
+                manual.append(np.mean([roc_auc_score((y[te] == k).astype(int), dec[:, k])
+                                       for k in range(n_classes)]))
+        np.testing.assert_allclose(r["auc_folds"], manual)
+        self.assertAlmostEqual(r["auc"], np.mean(manual))
+        self.assertAlmostEqual(r["auc_fold_std"], np.std(manual, ddof=1))
+        self.assertEqual(r["n_auc_folds_valid"], r["n_outer_folds"])
+        return r
+
+    def test_run_level_auc_binary(self):
+        r = self._check_run_auc(2)
+        self.assertGreaterEqual(r["sensitivity"], 0.0)     # معیارهای برچسبی همچنان هستن
+
+    def test_run_level_auc_multiclass(self):
+        self._check_run_auc(3)
+
+    def test_summary_aggregates_fold_level_auc(self):
+        runs = [{"auc": 0.8, "auc_folds": [0.7, 0.9], **{k: 0.5 for k in nested_cv.METRIC_KEYS
+                                                         if k != "auc"}},
+                {"auc": 0.9, "auc_folds": [0.9, np.nan], **{k: 0.5 for k in nested_cv.METRIC_KEYS
+                                                            if k != "auc"}}]
+        for r in runs:
+            r.update(mean_n_genes=3, mean_inner_search_fitness=0.9, n_fitness_evals=1,
+                     time_filter_s=0, time_svm_config_s=0, time_search_s=0, time_total_s=0)
+        s = nested_cv.summarize(runs)
+        self.assertAlmostEqual(s["auc_mean"], 0.85)
+        self.assertAlmostEqual(s["auc_std"], np.std([0.8, 0.9], ddof=1))
+        self.assertAlmostEqual(s["auc_fold_level_mean"], np.mean([0.7, 0.9, 0.9]))
+        self.assertAlmostEqual(s["auc_fold_level_std"], np.std([0.7, 0.9, 0.9], ddof=1))
+        self.assertEqual((s["auc_fold_level_n_valid"], s["auc_fold_level_n_invalid"]), (3, 1))
+
+    def test_label_metrics_binary_and_multiclass_unchanged(self):
+        m = nested_cv.compute_metrics(np.array([0, 0, 1, 1]), np.array([0, 1, 1, 1]), 2)
+        self.assertAlmostEqual(m["sensitivity"], 1.0)      # recall کلاس ۱
+        self.assertAlmostEqual(m["specificity"], 0.5)      # recall کلاس ۰
+        self.assertAlmostEqual(m["accuracy"], 0.75)
+        m3 = nested_cv.compute_metrics(np.array([0, 1, 2, 2]), np.array([0, 1, 2, 1]), 3)
+        self.assertAlmostEqual(m3["sensitivity"], np.mean([1, 1, 0.5]))
+        self.assertNotIn("auc", m3)
 
 
 # ======================================================================================

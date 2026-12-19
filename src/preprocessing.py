@@ -1,5 +1,6 @@
 """
-پیش‌پردازش بدون نشت اطلاعات (Data Leakage) — همه‌چیز فقط روی Outer Train fit می‌شه.
+پیش‌پردازش بدون نشت اطلاعات (Data Leakage) — همه‌چیز فقط روی بخش آموزشی همون fold fit می‌شه
+(Outer Train برای فیلتر SHAP و مدل نهایی؛ Inner Train برای هر fold داخلی CV).
 
 FoldPreprocessor
     به ترتیب و فقط با آماره‌های داده‌ی آموزشی:
@@ -21,36 +22,76 @@ find_replicate_groups
 
 import numpy as np
 import pandas as pd
+from sklearn.base import BaseEstimator, TransformerMixin
 
 REPLICATE_CORR_THRESHOLD = 0.999
 
 
-class FoldPreprocessor:
-    def fit(self, X_train):
-        X = pd.DataFrame(X_train).astype(float)
-        if not X.columns.is_unique:
+class FoldPreprocessor(TransformerMixin, BaseEstimator):
+    """یک estimator سازگار با scikit-learn (قابل clone و قرار گرفتن در Pipeline).
+
+    دو جا استفاده می‌شه:
+      - CV داخلی (فیتنس RIME-LF و انتخاب کرنل): Pipeline[FoldPreprocessor, SVC] با cross_val_score
+        برای هر fold داخلی clone و فقط روی *Inner Train* همون fold fit می‌شه؛ Inner Validation فقط
+        transform می‌شه (همون ستون‌ها، همون میانگین/انحراف معیار).
+      - مدل نهایی هر fold بیرونی: همون Pipeline روی *کل Outer Train* fit می‌شه و Outer Test فقط
+        transform/predict می‌شه.
+    ورودی می‌تونه DataFrame (اسم ستون و index حفظ می‌شه) یا ndarray باشه."""
+
+    def fit(self, X, y=None):
+        is_df = isinstance(X, pd.DataFrame)
+        if is_df and not X.columns.is_unique:
             raise ValueError("ستون‌های X باید اسم یکتا داشته باشن (data_loader این رو تضمین می‌کنه).")
-        observed = X.notna().any(axis=0)
-        X = X.loc[:, observed]
-        means = X.mean(axis=0)
-        Xf = X.fillna(means)
-        sd = Xf.std(axis=0, ddof=0)
-        keep = sd > 0
-        self.columns_ = Xf.columns[keep]
-        self.mean_ = means[keep]
-        self.scale_ = sd[keep]
-        self.n_input_features_ = X_train.shape[1]
+        A = np.asarray(X, dtype=float)
+        if A.ndim != 2:
+            raise ValueError("FoldPreprocessor expects a 2-D input")
+        nan_mask = np.isnan(A)
+        observed = ~nan_mask.all(axis=0)                       # 1) all-NaN در train
+        means = np.zeros(A.shape[1])
+        if observed.any():
+            means[observed] = np.nanmean(A[:, observed], axis=0)  # 2) میانگین train
+        Af = np.where(nan_mask, means, A) if nan_mask.any() else A
+        sd = Af.std(axis=0)                                     # ddof=0، مثل StandardScaler
+        # 3) واریانس صفر در train. تلرانس نسبی لازمه: انحراف معیار یک ستون ثابت با گرد کردن
+        # ممیز شناور ممکنه 1e-17 بشه (نه دقیقاً صفر) و تقسیم بر اون نویز رو بزرگ می‌کنه.
+        tol = 10 * np.finfo(float).eps * np.maximum(1.0, np.abs(means))
+        keep = observed & (sd > tol)
+        self.keep_idx_ = np.flatnonzero(keep)
+        self.n_features_in_ = A.shape[1]
         self.n_dropped_all_nan_ = int((~observed).sum())
-        self.n_dropped_constant_ = int((~keep).sum())
+        self.n_dropped_constant_ = int((observed & ~keep).sum())
+        self._input_is_df = is_df
+        if is_df:
+            self.columns_ = X.columns[keep]
+            self.mean_ = pd.Series(means[keep], index=self.columns_)
+            self.scale_ = pd.Series(sd[keep], index=self.columns_)
+        else:
+            self.columns_ = self.keep_idx_
+            self.mean_ = means[keep]
+            self.scale_ = sd[keep]
         return self
 
     def transform(self, X):
-        X = pd.DataFrame(X)[self.columns_].astype(float)
-        X = X.fillna(self.mean_)
-        return (X - self.mean_) / self.scale_
-
-    def fit_transform(self, X_train):
-        return self.fit(X_train).transform(X_train)
+        mean = np.asarray(self.mean_, dtype=float)
+        scale = np.asarray(self.scale_, dtype=float)
+        if isinstance(X, pd.DataFrame):
+            if self._input_is_df:
+                A = X[self.columns_].to_numpy(dtype=float)       # انتخاب ستون با اسم
+            else:
+                A = X.to_numpy(dtype=float)[:, self.keep_idx_]
+        else:
+            A = np.asarray(X, dtype=float)
+            if A.shape[1] != self.n_features_in_:
+                raise ValueError(f"expected {self.n_features_in_} columns, got {A.shape[1]}")
+            A = A[:, self.keep_idx_]
+        nan_mask = np.isnan(A)
+        if nan_mask.any():                                       # 4) imputation با میانگین train
+            A = np.where(nan_mask, mean, A)
+        Z = (A - mean) / scale                                   # 5) z-score با آماره‌های train
+        if isinstance(X, pd.DataFrame):
+            cols = self.columns_ if self._input_is_df else X.columns[self.keep_idx_]
+            return pd.DataFrame(Z, index=X.index, columns=cols)
+        return Z
 
 
 def find_replicate_groups(X, threshold=REPLICATE_CORR_THRESHOLD):

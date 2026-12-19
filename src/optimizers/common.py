@@ -5,12 +5,14 @@
 - کش فیتنس (برای جلوگیری از محاسبه‌ی دوباره‌ی زیرمجموعه‌های تکراری)
 - ارزیابی موازی جمعیت با joblib
 
-⚠️ اصلاحات نشت اطلاعات (Data Leakage) — نسخه‌ی پروتکل ۲:
-  1) StandardScaler حالا *داخل هر fold داخلی* fit می‌شه (Pipeline[StandardScaler, SVC])، نه یک بار
-     روی کل داده‌ی آموزشی بیرونی. یعنی در فیتنس RIME-LF و انتخاب کرنل، آماره‌های نرمال‌سازی
-     هیچ‌وقت از نمونه‌های ولیدیشن داخلی نمیان. فرمول فیتنس (Eq. 4 مقاله) عوض نشده:
+⚠️ اصلاحات نشت اطلاعات (Data Leakage) — نسخه‌ی پروتکل ۳:
+  1) کل پیش‌پردازش (حذف ژن all-NaN، imputation با میانگین، حذف ژن بدون واریانس، z-score) حالا
+     *داخل هر fold داخلی* و فقط روی Inner Train fit می‌شه: Pipeline[FoldPreprocessor, SVC].
+     ورودی FitnessCache و auto_select_kernel داده‌ی *خام* (پیش‌پردازش‌نشده) Outer Train است، پس
+     هیچ آماره‌ای (میانگین imputation، فیلتر واریانس، میانگین/انحراف معیار) از نمونه‌های Inner
+     Validation وارد مدل اون fold نمی‌شه. (نسخه‌ی ۲ فقط StandardScaler رو داخل fold داشت و
+     imputation/فیلتر واریانس از کل Outer Train میومد.) فرمول فیتنس (Eq. 4 مقاله) عوض نشده:
          fitness(s) = Acc_CV(s) − λ·|s|/N
-     فقط Acc_CV حالا به‌روش درست (پیش‌پردازش داخل fold) محاسبه می‌شه.
   2) اگه دیتاست نمونه‌ی تکراری/تقریباً یکسان داشته باشه (مثلاً SRBCT: دو ردیف با همبستگی
      0.9999999995)، تقسیم‌بندی داخلی با StratifiedGroupKFold انجام می‌شه تا دو نسخه‌ی یک نمونه
      هیچ‌وقت هم‌زمان در train و validation نباشن. بدون نمونه‌ی تکراری، تقسیم‌بندی دقیقاً همون
@@ -25,9 +27,10 @@ import numpy as np
 from sklearn.model_selection import (cross_val_score, StratifiedKFold, RepeatedStratifiedKFold,
                                      StratifiedGroupKFold)
 from sklearn.pipeline import make_pipeline
-from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
 from joblib import Parallel, delayed
+
+from ..preprocessing import FoldPreprocessor
 import warnings
 
 warnings.filterwarnings('ignore')
@@ -99,10 +102,10 @@ def make_svm(kernel="rbf", C=10.0, gamma="scale", degree=3, class_weight=None):
 
 
 def make_model(svm_cfg):
-    """StandardScaler + SVM به‌صورت یک Pipeline: هر جا این مدل با CV ارزیابی بشه، scaler فقط
-    روی بخش آموزشی همون fold fit می‌شه (هیچ آماره‌ای از نمونه‌های ولیدیشن/تست نمیاد).
-    روی داده‌ای که قبلاً با آماره‌های همین train استاندارد شده، این scaler عملاً همانیه."""
-    return make_pipeline(StandardScaler(), make_svm(**svm_cfg))
+    """Pipeline[FoldPreprocessor, SVM] — باید روی داده‌ی *خام* fit بشه. هر جا این مدل با CV ارزیابی
+    بشه (cross_val_score برای هر fold clone می‌کنه)، کل پیش‌پردازش فقط روی بخش آموزشی همون fold
+    fit می‌شه و بخش validation/test فقط transform می‌شه (همون ستون‌ها و همون آماره‌ها)."""
+    return make_pipeline(FoldPreprocessor(), make_svm(**svm_cfg))
 
 
 def auto_select_kernel(X, y, candidates=None, verbose=True, n_repeats=3, groups=None):
@@ -114,7 +117,8 @@ def auto_select_kernel(X, y, candidates=None, verbose=True, n_repeats=3, groups=
       1) هم class_weight=None و هم 'balanced' امتحان می‌شه (دیتاست‌های نامتوازن مثل Colon).
       2) چند مقدار C امتحان می‌شه.
       3) میانگین چند تکرار CV گرفته می‌شه تا انتخاب به یک split شانسی وابسته نباشه.
-      4) (نسخه‌ی ۲) scaler داخل هر fold fit می‌شه و نمونه‌های تکراری (groups) با هم می‌مونن.
+      4) X باید *خام* باشه: پیش‌پردازش کامل داخل هر fold داخلی fit می‌شه (make_model)، و نمونه‌های
+         تکراری (groups) با هم می‌مونن.
     """
     if candidates is None:
         candidates = []
@@ -154,8 +158,8 @@ class FitnessCache:
     فیتنس (Eq. 4 مقاله، بدون تغییر):  fitness(s) = Acc_CV(s) − penalty_coef · |s| / N
 
     Acc_CV با RepeatedStratifiedKFold (چند تقسیم‌بندی متفاوت، نه یک split ثابت — برای کم کردن
-    overfit جستجو به نویز یک split) روی *همون داده‌ای که به بهینه‌ساز داده شده* (= Outer Train)
-    حساب می‌شه. ⚠️ این عدد فقط برای هدایت جستجوست و چون روی داده‌ی آموزشی و بعد از انتخاب
+    overfit جستجو به نویز یک split) روی *همون داده‌ای که به بهینه‌ساز داده شده* (= ستون‌های
+    خام Outer Train) حساب می‌شه؛ پیش‌پردازش داخل هر fold داخلی روی Inner Train fit می‌شه. ⚠️ این عدد فقط برای هدایت جستجوست و چون روی داده‌ی آموزشی و بعد از انتخاب
     حساب می‌شه، خوش‌بینانه است؛ هیچ‌وقت به‌عنوان دقت گزارش نمی‌شه — دقت گزارش‌شده فقط از
     پیش‌بینی Outer Test در src/nested_cv.py میاد.
 

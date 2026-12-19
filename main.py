@@ -17,6 +17,8 @@
 
 خروجی‌ها (--output-dir، پیش‌فرض OUTPUT_DIR):
     summary.csv           میانگین ± انحراف معیار ۳۰ run برای هر معیار + زمان + تعداد ارزیابی
+                          (auc = میانگین AUC های fold-level هر run، ± انحراف معیار بین run ها؛ و
+                          auc_fold_level = میانگین ± انحراف معیار همه‌ی R×K AUC fold-level)
     per_run_results.csv   هر ۳۰ run جدا (برای Wilcoxon و جدول ضمیمه)
     gene_frequency_<ds>.csv  هر ژن در چند درصد از ۱۵۰ مدل fold انتخاب شده
     run_checkpoints/      جزئیات کامل هر fold (ژن‌ها، کرنل، تاریخچه‌ی همگرایی، زمان‌ها)
@@ -97,6 +99,10 @@ def save_outputs(results, class_names, output_dir=OUTPUT_DIR):
         for k in METRIC_KEYS:
             scale = 1 if k in ("mcc", "auc") else 100
             row[k] = f"{s[f'{k}_mean'] * scale:.2f} ± {s[f'{k}_std'] * scale:.2f}"
+        row["auc_fold_level (mean ± std over all R×K outer folds)"] = (
+            f"{s['auc_fold_level_mean']:.3f} ± {s['auc_fold_level_std']:.3f}")
+        row["auc_valid_folds"] = f"{s['auc_fold_level_n_valid']}/" \
+            f"{s['auc_fold_level_n_valid'] + s['auc_fold_level_n_invalid']}"
         row["accuracy_max"] = f"{s['accuracy_max'] * 100:.2f}"
         row["accuracy_min"] = f"{s['accuracy_min'] * 100:.2f}"
         row["mean_selected_genes"] = f"{s['mean_n_genes_mean']:.1f}"
@@ -114,6 +120,9 @@ def save_outputs(results, class_names, output_dir=OUTPUT_DIR):
                   "Run": r["run"], "Seed": r["seed"]}
             for k in METRIC_KEYS:
                 pr[k] = round(r[k], 6)
+            pr["auc_fold_std"] = round(r["auc_fold_std"], 6)
+            pr["n_auc_folds_valid"] = r["n_auc_folds_valid"]
+            pr["n_auc_folds_invalid"] = r["n_auc_folds_invalid"]
             pr["per_class_recall"] = " / ".join(f"{v:.4f}" for v in r["per_class_recall"])
             pr["mean_n_genes"] = r["mean_n_genes"]
             pr["inner_search_fitness"] = round(r["mean_inner_search_fitness"], 6)
