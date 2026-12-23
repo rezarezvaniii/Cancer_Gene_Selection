@@ -1,0 +1,64 @@
+
+======================================================================
+🚀 Ovarian.arff  (1 runs × 5-fold nested CV)
+======================================================================
+📂 Loading file: data/Ovarian.arff
+🎯 Target Column identified: 'Class'
+✅ Cleaned Classes: [0 1] -> ['Cancer' 'Normal']
+✨ Final Data Shape: (253, 15154)
+
+▶️  [Ovarian.arff | full] run 1/1 (seed=1000)
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 1 fold 1/5: test acc=96.08% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 170s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 1 fold 2/5: test acc=98.04% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 177s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 1 fold 3/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 175s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 1 fold 4/5: test acc=98.00% | AUC=0.998 | inner search fitness=100.00% | genes=3 | kernel=linear | 180s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 1 fold 5/5: test acc=98.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 225s
+   ✔️  run 1: ACC=98.02% | BalAcc=97.49% | F1=97.84% | MCC=0.957 | AUC(fold mean)=1.000±0.001 | genes≈3.0 | (inner search fitness=99.99%) | 15.5 min
+
+✅ Ovarian.arff: ACC = 98.02 ± 0.00 (بر روی 1 run، فقط نمونه‌های دیده‌نشده)
+
+======================================================================
+🚀 Colon.arff  (1 runs × 5-fold nested CV)
+======================================================================
+📂 Loading file: data/Colon.arff
+🎯 Target Column identified: 'class'
+⚠️ Warning: 91 duplicated gene names made unique with a '__dupK' suffix
+✅ Cleaned Classes: [0 1] -> ['Normal' 'Tumor']
+✨ Final Data Shape: (62, 2000)
+
+▶️  [Colon.arff | full] run 1/1 (seed=1000)
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 1 fold 1/5: test acc=76.92% | AUC=0.675 | inner search fitness=95.75% | genes=14 | kernel=rbf | 189s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 1 fold 2/5: test acc=84.62% | AUC=0.875 | inner search fitness=93.87% | genes=10 | kernel=rbf | 316s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 1 fold 3/5: test acc=91.67% | AUC=1.000 | inner search fitness=93.98% | genes=10 | kernel=rbf | 299s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 1 fold 4/5: test acc=50.00% | AUC=0.656 | inner search fitness=99.99% | genes=6 | kernel=rbf | 167s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 1 fold 5/5: test acc=83.33% | AUC=0.875 | inner search fitness=93.99% | genes=5 | kernel=rbf | 250s
+   ✔️  run 1: ACC=77.42% | BalAcc=75.34% | F1=75.34% | MCC=0.507 | AUC(fold mean)=0.816±0.147 | genes≈9.0 | (inner search fitness=95.52%) | 20.4 min
+
+✅ Colon.arff: ACC = 77.42 ± 0.00 (بر روی 1 run، فقط نمونه‌های دیده‌نشده)
+
+📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊
+     Dataset  Protocol  N Runs     accuracy balanced_accuracy     macro_f1         mcc  sensitivity  specificity         auc mean_selected_genes
+Ovarian.arff nested-v3       1 98.02 ± 0.00      97.49 ± 0.00 97.84 ± 0.00 0.96 ± 0.00 95.60 ± 0.00 99.38 ± 0.00 1.00 ± 0.00                 3.0
+  Colon.arff nested-v3       1 77.42 ± 0.00      75.34 ± 0.00 75.34 ± 0.00 0.51 ± 0.00 82.50 ± 0.00 68.18 ± 0.00 0.82 ± 0.00                 9.0
+
+💾 خروجی‌ها در 'outputs_protocol_v3_ovarian_colon/'

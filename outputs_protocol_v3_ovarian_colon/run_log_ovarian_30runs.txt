@@ -1,0 +1,543 @@
+START 2026-12-22 12:39:37
+
+======================================================================
+🚀 Ovarian.arff  (30 runs × 5-fold nested CV)
+======================================================================
+📂 Loading file: data/Ovarian.arff
+🎯 Target Column identified: 'Class'
+✅ Cleaned Classes: [0 1] -> ['Cancer' 'Normal']
+✨ Final Data Shape: (253, 15154)
+🔎 [Ovarian.arff | full] 1 run قالب قدیمی چک‌پوینت: پیش‌بینی‌های Outer Test از مدل نهایی ذخیره‌شده بازسازی و با معیارهای ثبت‌شده تطبیق داده شد (نسخه‌ی اصلی: nested_Ovarian.arff_full_6b62b3c326.schema1.bak.json)
+♻️  [Ovarian.arff | full] 1 run از قبل ذخیره شده — ادامه
+
+▶️  [Ovarian.arff | full] run 2/30 (seed=2000)
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 2 fold 1/5: test acc=100.00% | AUC=1.000 | inner search fitness=99.99% | genes=4 | kernel=rbf | 323s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 2 fold 2/5: test acc=100.00% | AUC=1.000 | inner search fitness=99.99% | genes=4 | kernel=linear | 167s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 2 fold 3/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 122s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 2 fold 4/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 128s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 2 fold 5/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 137s
+   ✔️  run 2: ACC=100.00% | BalAcc=100.00% | F1=100.00% | MCC=1.000 | AUC(fold mean)=1.000±0.000 | genes≈3.4 | (inner search fitness=99.99%) | 14.6 min
+
+▶️  [Ovarian.arff | full] run 3/30 (seed=3000)
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 3 fold 1/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=2 | kernel=linear | 179s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 3 fold 2/5: test acc=98.04% | AUC=1.000 | inner search fitness=99.99% | genes=6 | kernel=linear | 145s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 3 fold 3/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 131s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 3 fold 4/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 144s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 3 fold 5/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 313s
+   ✔️  run 3: ACC=99.60% | BalAcc=99.69% | F1=99.57% | MCC=0.991 | AUC(fold mean)=1.000±0.000 | genes≈3.4 | (inner search fitness=99.99%) | 15.2 min
+
+▶️  [Ovarian.arff | full] run 4/30 (seed=4000)
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 4 fold 1/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=2 | kernel=rbf | 198s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 4 fold 2/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 122s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 4 fold 3/5: test acc=98.04% | AUC=1.000 | inner search fitness=100.00% | genes=2 | kernel=linear | 150s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 4 fold 4/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 166s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 4 fold 5/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 150s
+   ✔️  run 4: ACC=99.60% | BalAcc=99.69% | F1=99.57% | MCC=0.991 | AUC(fold mean)=1.000±0.000 | genes≈2.6 | (inner search fitness=100.00%) | 13.1 min
+
+▶️  [Ovarian.arff | full] run 5/30 (seed=5000)
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 5 fold 1/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 159s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 5 fold 2/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=2 | kernel=linear | 152s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 5 fold 3/5: test acc=98.04% | AUC=1.000 | inner search fitness=100.00% | genes=2 | kernel=linear | 144s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 5 fold 4/5: test acc=98.00% | AUC=1.000 | inner search fitness=99.99% | genes=4 | kernel=rbf | 240s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 5 fold 5/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 641s
+   ✔️  run 5: ACC=99.21% | BalAcc=98.90% | F1=99.14% | MCC=0.983 | AUC(fold mean)=1.000±0.000 | genes≈2.8 | (inner search fitness=100.00%) | 22.3 min
+
+▶️  [Ovarian.arff | full] run 6/30 (seed=6000)
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 6 fold 1/5: test acc=96.08% | AUC=0.998 | inner search fitness=100.00% | genes=3 | kernel=linear | 698s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 6 fold 2/5: test acc=96.08% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 2939s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 6 fold 3/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 417s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 6 fold 4/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 396s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 6 fold 5/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 335s
+   ✔️  run 6: ACC=98.42% | BalAcc=98.52% | F1=98.29% | MCC=0.966 | AUC(fold mean)=1.000±0.001 | genes≈3.0 | (inner search fitness=99.99%) | 79.8 min
+
+▶️  [Ovarian.arff | full] run 7/30 (seed=7000)
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 7 fold 1/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 190s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 7 fold 2/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=2 | kernel=rbf | 184s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 7 fold 3/5: test acc=98.04% | AUC=1.000 | inner search fitness=100.00% | genes=2 | kernel=linear | 135s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 7 fold 4/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 213s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 7 fold 5/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 172s
+   ✔️  run 7: ACC=99.60% | BalAcc=99.45% | F1=99.57% | MCC=0.991 | AUC(fold mean)=1.000±0.000 | genes≈2.6 | (inner search fitness=100.00%) | 14.9 min
+
+▶️  [Ovarian.arff | full] run 8/30 (seed=8000)
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 8 fold 1/5: test acc=98.04% | AUC=0.998 | inner search fitness=100.00% | genes=3 | kernel=rbf | 158s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 8 fold 2/5: test acc=100.00% | AUC=1.000 | inner search fitness=99.99% | genes=7 | kernel=linear | 212s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 8 fold 3/5: test acc=100.00% | AUC=1.000 | inner search fitness=99.99% | genes=6 | kernel=linear | 147s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 8 fold 4/5: test acc=98.00% | AUC=0.998 | inner search fitness=100.00% | genes=3 | kernel=linear | 161s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 8 fold 5/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 141s
+   ✔️  run 8: ACC=99.21% | BalAcc=99.14% | F1=99.14% | MCC=0.983 | AUC(fold mean)=0.999±0.001 | genes≈4.4 | (inner search fitness=99.99%) | 13.7 min
+
+▶️  [Ovarian.arff | full] run 9/30 (seed=9000)
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 9 fold 1/5: test acc=96.08% | AUC=0.988 | inner search fitness=100.00% | genes=3 | kernel=rbf | 163s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 9 fold 2/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 188s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 9 fold 3/5: test acc=100.00% | AUC=1.000 | inner search fitness=99.99% | genes=4 | kernel=rbf | 179s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 9 fold 4/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 151s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 9 fold 5/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 145s
+   ✔️  run 9: ACC=99.21% | BalAcc=98.90% | F1=99.14% | MCC=0.983 | AUC(fold mean)=0.998±0.005 | genes≈3.2 | (inner search fitness=99.99%) | 13.8 min
+
+▶️  [Ovarian.arff | full] run 10/30 (seed=10000)
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 10 fold 1/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 149s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 10 fold 2/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=2 | kernel=linear | 167s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 10 fold 3/5: test acc=98.04% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 189s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 10 fold 4/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 169s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 10 fold 5/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 139s
+   ✔️  run 10: ACC=99.60% | BalAcc=99.45% | F1=99.57% | MCC=0.991 | AUC(fold mean)=1.000±0.000 | genes≈2.8 | (inner search fitness=100.00%) | 13.5 min
+
+▶️  [Ovarian.arff | full] run 11/30 (seed=11000)
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 11 fold 1/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 143s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 11 fold 2/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 172s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 11 fold 3/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=2 | kernel=rbf | 176s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 11 fold 4/5: test acc=98.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 133s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 11 fold 5/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 158s
+   ✔️  run 11: ACC=99.60% | BalAcc=99.45% | F1=99.57% | MCC=0.991 | AUC(fold mean)=1.000±0.000 | genes≈2.8 | (inner search fitness=100.00%) | 13.0 min
+
+▶️  [Ovarian.arff | full] run 12/30 (seed=12000)
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 12 fold 1/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 148s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 12 fold 2/5: test acc=98.04% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 149s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 12 fold 3/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 162s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 12 fold 4/5: test acc=100.00% | AUC=1.000 | inner search fitness=99.99% | genes=4 | kernel=rbf | 190s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 12 fold 5/5: test acc=98.00% | AUC=0.998 | inner search fitness=100.00% | genes=2 | kernel=linear | 153s
+   ✔️  run 12: ACC=99.21% | BalAcc=99.14% | F1=99.14% | MCC=0.983 | AUC(fold mean)=1.000±0.001 | genes≈3.0 | (inner search fitness=99.99%) | 13.4 min
+
+▶️  [Ovarian.arff | full] run 13/30 (seed=13000)
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 13 fold 1/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 186s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 13 fold 2/5: test acc=98.04% | AUC=0.992 | inner search fitness=100.00% | genes=3 | kernel=rbf | 219s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 13 fold 3/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 133s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 13 fold 4/5: test acc=98.00% | AUC=1.000 | inner search fitness=100.00% | genes=2 | kernel=linear | 104s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 13 fold 5/5: test acc=96.00% | AUC=1.000 | inner search fitness=100.00% | genes=2 | kernel=rbf | 183s
+   ✔️  run 13: ACC=98.42% | BalAcc=98.28% | F1=98.28% | MCC=0.966 | AUC(fold mean)=0.998±0.004 | genes≈2.6 | (inner search fitness=100.00%) | 13.8 min
+
+▶️  [Ovarian.arff | full] run 14/30 (seed=14000)
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 14 fold 1/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 216s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 14 fold 2/5: test acc=96.08% | AUC=1.000 | inner search fitness=100.00% | genes=2 | kernel=linear | 389s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 14 fold 3/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 208s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 14 fold 4/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 134s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 14 fold 5/5: test acc=98.00% | AUC=0.998 | inner search fitness=100.00% | genes=2 | kernel=linear | 164s
+   ✔️  run 14: ACC=98.81% | BalAcc=98.83% | F1=98.72% | MCC=0.974 | AUC(fold mean)=1.000±0.001 | genes≈2.6 | (inner search fitness=100.00%) | 18.5 min
+
+▶️  [Ovarian.arff | full] run 15/30 (seed=15000)
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 15 fold 1/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=2 | kernel=rbf | 181s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 15 fold 2/5: test acc=98.04% | AUC=1.000 | inner search fitness=100.00% | genes=2 | kernel=linear | 163s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 15 fold 3/5: test acc=100.00% | AUC=1.000 | inner search fitness=99.99% | genes=4 | kernel=linear | 176s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 15 fold 4/5: test acc=98.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 183s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 15 fold 5/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 145s
+   ✔️  run 15: ACC=99.21% | BalAcc=99.14% | F1=99.14% | MCC=0.983 | AUC(fold mean)=1.000±0.000 | genes≈2.8 | (inner search fitness=100.00%) | 14.1 min
+
+▶️  [Ovarian.arff | full] run 16/30 (seed=16000)
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 16 fold 1/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 171s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 16 fold 2/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 198s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 16 fold 3/5: test acc=98.04% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 234s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 16 fold 4/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 293s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 16 fold 5/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 223s
+   ✔️  run 16: ACC=99.60% | BalAcc=99.69% | F1=99.57% | MCC=0.991 | AUC(fold mean)=1.000±0.000 | genes≈3.0 | (inner search fitness=99.99%) | 18.7 min
+
+▶️  [Ovarian.arff | full] run 17/30 (seed=17000)
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 17 fold 1/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 195s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 17 fold 2/5: test acc=98.04% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 138s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 17 fold 3/5: test acc=98.04% | AUC=1.000 | inner search fitness=100.00% | genes=2 | kernel=linear | 136s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 17 fold 4/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 152s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 17 fold 5/5: test acc=100.00% | AUC=1.000 | inner search fitness=99.99% | genes=4 | kernel=linear | 171s
+   ✔️  run 17: ACC=99.21% | BalAcc=99.14% | F1=99.14% | MCC=0.983 | AUC(fold mean)=1.000±0.000 | genes≈3.0 | (inner search fitness=100.00%) | 13.2 min
+
+▶️  [Ovarian.arff | full] run 18/30 (seed=18000)
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 18 fold 1/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=2 | kernel=rbf | 217s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 18 fold 2/5: test acc=98.04% | AUC=1.000 | inner search fitness=100.00% | genes=2 | kernel=linear | 241s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 18 fold 3/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=2 | kernel=linear | 145s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 18 fold 4/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 132s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 18 fold 5/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 137s
+   ✔️  run 18: ACC=99.60% | BalAcc=99.69% | F1=99.57% | MCC=0.991 | AUC(fold mean)=1.000±0.000 | genes≈2.4 | (inner search fitness=100.00%) | 14.6 min
+
+▶️  [Ovarian.arff | full] run 19/30 (seed=19000)
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 19 fold 1/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 169s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 19 fold 2/5: test acc=100.00% | AUC=1.000 | inner search fitness=99.99% | genes=4 | kernel=linear | 154s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 19 fold 3/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 149s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 19 fold 4/5: test acc=100.00% | AUC=1.000 | inner search fitness=99.99% | genes=4 | kernel=rbf | 232s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 19 fold 5/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 176s
+   ✔️  run 19: ACC=100.00% | BalAcc=100.00% | F1=100.00% | MCC=1.000 | AUC(fold mean)=1.000±0.000 | genes≈3.4 | (inner search fitness=99.99%) | 14.7 min
+
+▶️  [Ovarian.arff | full] run 20/30 (seed=20000)
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 20 fold 1/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 149s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 20 fold 2/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 152s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 20 fold 3/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 129s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 20 fold 4/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 139s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 20 fold 5/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 134s
+   ✔️  run 20: ACC=100.00% | BalAcc=100.00% | F1=100.00% | MCC=1.000 | AUC(fold mean)=1.000±0.000 | genes≈3.0 | (inner search fitness=99.99%) | 11.7 min
+
+▶️  [Ovarian.arff | full] run 21/30 (seed=21000)
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 21 fold 1/5: test acc=98.04% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 176s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 21 fold 2/5: test acc=98.04% | AUC=1.000 | inner search fitness=100.00% | genes=2 | kernel=rbf | 189s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 21 fold 3/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 151s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 21 fold 4/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 157s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 21 fold 5/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 157s
+   ✔️  run 21: ACC=99.21% | BalAcc=99.14% | F1=99.14% | MCC=0.983 | AUC(fold mean)=1.000±0.000 | genes≈2.8 | (inner search fitness=100.00%) | 13.8 min
+
+▶️  [Ovarian.arff | full] run 22/30 (seed=22000)
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 22 fold 1/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 170s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 22 fold 2/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 282s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 22 fold 3/5: test acc=100.00% | AUC=1.000 | inner search fitness=99.98% | genes=10 | kernel=rbf | 226s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 22 fold 4/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 194s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 22 fold 5/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 159s
+   ✔️  run 22: ACC=100.00% | BalAcc=100.00% | F1=100.00% | MCC=1.000 | AUC(fold mean)=1.000±0.000 | genes≈4.4 | (inner search fitness=99.99%) | 17.2 min
+
+▶️  [Ovarian.arff | full] run 23/30 (seed=23000)
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 23 fold 1/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 131s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 23 fold 2/5: test acc=98.04% | AUC=1.000 | inner search fitness=100.00% | genes=2 | kernel=linear | 172s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 23 fold 3/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 167s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 23 fold 4/5: test acc=98.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 135s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 23 fold 5/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 177s
+   ✔️  run 23: ACC=99.21% | BalAcc=99.14% | F1=99.14% | MCC=0.983 | AUC(fold mean)=1.000±0.000 | genes≈2.8 | (inner search fitness=100.00%) | 13.0 min
+
+▶️  [Ovarian.arff | full] run 24/30 (seed=24000)
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 24 fold 1/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 150s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 24 fold 2/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 149s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 24 fold 3/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 146s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 24 fold 4/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 170s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 24 fold 5/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=2 | kernel=rbf | 222s
+   ✔️  run 24: ACC=100.00% | BalAcc=100.00% | F1=100.00% | MCC=1.000 | AUC(fold mean)=1.000±0.000 | genes≈2.8 | (inner search fitness=100.00%) | 14.0 min
+
+▶️  [Ovarian.arff | full] run 25/30 (seed=25000)
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 25 fold 1/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 139s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 25 fold 2/5: test acc=94.12% | AUC=1.000 | inner search fitness=100.00% | genes=2 | kernel=linear | 21825s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 25 fold 3/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 268s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 25 fold 4/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 19949s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 25 fold 5/5: test acc=98.00% | AUC=1.000 | inner search fitness=100.00% | genes=2 | kernel=linear | 187s
+   ✔️  run 25: ACC=98.42% | BalAcc=98.77% | F1=98.30% | MCC=0.967 | AUC(fold mean)=1.000±0.000 | genes≈2.6 | (inner search fitness=100.00%) | 706.2 min
+
+▶️  [Ovarian.arff | full] run 26/30 (seed=26000)
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 26 fold 1/5: test acc=98.04% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 176s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 26 fold 2/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 147s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 26 fold 3/5: test acc=98.04% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 173s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 26 fold 4/5: test acc=98.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 166s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 26 fold 5/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=2 | kernel=rbf | 173s
+   ✔️  run 26: ACC=98.81% | BalAcc=98.35% | F1=98.70% | MCC=0.974 | AUC(fold mean)=1.000±0.000 | genes≈2.8 | (inner search fitness=100.00%) | 13.9 min
+
+▶️  [Ovarian.arff | full] run 27/30 (seed=27000)
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 27 fold 1/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 182s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 27 fold 2/5: test acc=100.00% | AUC=1.000 | inner search fitness=99.99% | genes=5 | kernel=linear | 292s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 27 fold 3/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 144s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 27 fold 4/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=2 | kernel=rbf | 196s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 27 fold 5/5: test acc=96.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 209s
+   ✔️  run 27: ACC=99.21% | BalAcc=98.90% | F1=99.14% | MCC=0.983 | AUC(fold mean)=1.000±0.000 | genes≈3.2 | (inner search fitness=99.99%) | 17.0 min
+
+▶️  [Ovarian.arff | full] run 28/30 (seed=28000)
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 28 fold 1/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 405s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 28 fold 2/5: test acc=98.04% | AUC=0.998 | inner search fitness=100.00% | genes=2 | kernel=linear | 164s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 28 fold 3/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 157s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 28 fold 4/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 168s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 28 fold 5/5: test acc=98.00% | AUC=1.000 | inner search fitness=100.00% | genes=2 | kernel=rbf | 184s
+   ✔️  run 28: ACC=99.21% | BalAcc=99.14% | F1=99.14% | MCC=0.983 | AUC(fold mean)=1.000±0.001 | genes≈2.6 | (inner search fitness=100.00%) | 18.0 min
+
+▶️  [Ovarian.arff | full] run 29/30 (seed=29000)
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 29 fold 1/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=2 | kernel=linear | 201s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 29 fold 2/5: test acc=98.04% | AUC=1.000 | inner search fitness=100.00% | genes=2 | kernel=rbf | 196s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 29 fold 3/5: test acc=98.04% | AUC=0.997 | inner search fitness=100.00% | genes=3 | kernel=linear | 139s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 29 fold 4/5: test acc=100.00% | AUC=1.000 | inner search fitness=99.99% | genes=4 | kernel=rbf | 238s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 29 fold 5/5: test acc=100.00% | AUC=1.000 | inner search fitness=99.99% | genes=4 | kernel=rbf | 187s
+   ✔️  run 29: ACC=99.21% | BalAcc=99.14% | F1=99.14% | MCC=0.983 | AUC(fold mean)=0.999±0.002 | genes≈3.0 | (inner search fitness=100.00%) | 16.0 min
+
+▶️  [Ovarian.arff | full] run 30/30 (seed=30000)
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 30 fold 1/5: test acc=98.04% | AUC=0.987 | inner search fitness=100.00% | genes=3 | kernel=linear | 149s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 30 fold 2/5: test acc=98.04% | AUC=1.000 | inner search fitness=100.00% | genes=2 | kernel=linear | 145s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 30 fold 3/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 168s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 30 fold 4/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 151s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 30 fold 5/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 155s
+   ✔️  run 30: ACC=99.21% | BalAcc=99.14% | F1=99.14% | MCC=0.983 | AUC(fold mean)=0.997±0.006 | genes≈2.8 | (inner search fitness=100.00%) | 12.8 min
+
+✅ Ovarian.arff: ACC = 99.29 ± 0.51 (بر روی 30 run، فقط نمونه‌های دیده‌نشده)
+
+📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊
+     Dataset  Protocol  N Runs     accuracy balanced_accuracy     macro_f1         mcc  sensitivity  specificity         auc mean_selected_genes
+  Colon.arff nested-v3       1 77.42 ± 0.00      75.34 ± 0.00 75.34 ± 0.00 0.51 ± 0.00 82.50 ± 0.00 68.18 ± 0.00 0.82 ± 0.00                 9.0
+Ovarian.arff nested-v3      30 99.29 ± 0.51      99.21 ± 0.58 99.23 ± 0.56 0.98 ± 0.01 98.94 ± 1.06 99.49 ± 0.59 1.00 ± 0.00                 3.0
+
+💾 خروجی‌ها در 'outputs_protocol_v3_ovarian_colon/'
+END 2026-12-23 08:27:49 EXIT_CODE=0
