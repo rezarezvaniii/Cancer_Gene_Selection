@@ -43,6 +43,10 @@
 تغییرات نسخه‌ی ۳ نسبت به نسخه‌ی ۲:
     - کل پیش‌پردازش CV داخلی (نه فقط scaler) داخل هر fold داخلی و روی Inner Train fit می‌شه
     - AUC به‌صورت fold-wise (به‌جای AUC تجمیعی از decision_function مدل‌های مختلف)
+
+بازبینی‌پذیری (قالب چک‌پوینت ۲، CHECKPOINT_SCHEMA — پروتکل علمی و نتایج همون نسخه‌ی ۳):
+    هر fold بیرونی اندیس نمونه‌های Outer Test، y_true، y_pred و decision_function مدل نهایی رو
+    ذخیره می‌کنه؛ verify_run_record نشون می‌ده همه‌ی معیارهای گزارش‌شده دقیقاً از همین‌ها میان.
 """
 
 import os
@@ -62,6 +66,14 @@ from .optimizers.rime_lf_optimizer import RIMELF_Optimizer
 
 
 PROTOCOL_VERSION = 3
+
+# نسخه‌ی *قالب* چک‌پوینت (جدا از نسخه‌ی پروتکل علمی؛ در hash نیست چون روی نتایج اثری نداره):
+#   1 = نسخه‌ی اول v3: فقط معیارهای هر fold، بدون پیش‌بینی تک‌تک نمونه‌ها
+#   2 = برای هر fold بیرونی: اندیس نمونه‌های Outer Test، y_true، y_pred، decision_function
+#       (همون خروجی‌هایی که accuracy و AUC اون fold ازشون حساب شده) + متادیتا (دیتاست، پروتکل،
+#       run، seed، شماره‌ی fold، ژن‌ها، کانفیگ SVM). چک‌پوینت قالب ۱ موقع بارگذاری ارتقا داده
+#       می‌شه (_upgrade_schema1_run) و چک‌پوینت قالب جدیدتر از این کد رد می‌شه.
+CHECKPOINT_SCHEMA = 2
 
 METRIC_KEYS = ["accuracy", "balanced_accuracy", "macro_f1", "mcc",
                "sensitivity", "specificity", "auc"]
@@ -266,8 +278,10 @@ def _run_fold(X, y, train_idx, test_idx, seed, cfg, filter_mode, optimizer_class
 
     return {
         "test_idx": test_idx.tolist(),
-        "pred": pred.tolist(),
-        "decision": np.asarray(dec).tolist(),
+        "y_true": y[test_idx].tolist(),
+        "y_pred": pred.tolist(),
+        "decision": np.asarray(dec, dtype=float).tolist(),
+        "model_classes": np.asarray(model.clf.classes_).tolist(),
         "genes": model.genes,
         "n_genes": len(model.genes),
         "svm_cfg": model.svm_cfg,
@@ -286,7 +300,7 @@ def outer_splits(y, n_splits, seed, groups=None):
 
 
 def run_one(X, y, run_idx, cfg, filter_mode="shap", optimizer_class=RIMELF_Optimizer,
-            fixed_svm_cfg=None, verbose=True, tag="", groups=None, top_k=None):
+            fixed_svm_cfg=None, verbose=True, tag="", groups=None, top_k=None, dataset_name=None):
     if not X.columns.is_unique:
         raise ValueError("X باید اسم ستون یکتا داشته باشه (data_loader.load_and_clean_data).")
     y = np.asarray(y)
@@ -302,15 +316,17 @@ def run_one(X, y, run_idx, cfg, filter_mode="shap", optimizer_class=RIMELF_Optim
                       groups=groups, top_k=top_k)
         if np.any(y_pred[te] != -1):
             raise AssertionError("یک نمونه بیش از یک بار در Outer Test قرار گرفت")
-        y_pred[te] = f["pred"]
+        y_pred[te] = f["y_pred"]
         if verbose:
             print(f"      {tag} run {run_idx} fold {k + 1}/{n_outer}: "
                   f"test acc={f['fold_test_accuracy'] * 100:.2f}% | AUC={f['fold_test_auc']:.3f} | "
                   f"inner search fitness={f['inner_search_fitness'] * 100:.2f}% | "
                   f"genes={f['n_genes']} | kernel={f['svm_cfg']['kernel']} | "
                   f"{f['time_filter_s'] + f['time_svm_config_s'] + f['time_search_s']:.0f}s")
-        for key in ("pred", "decision", "test_idx"):
-            f.pop(key)
+        # ثبت برای بازبینی: همون پیش‌بینی‌ها و decision هایی که معیارهای این fold ازشون حساب شد
+        f = {**_fold_metadata(dataset_name, run_idx, seed, seed + k, k, n_outer,
+                              X.index[np.asarray(te)].tolist(), "recorded"), **f}
+        verify_fold_record(f, n_classes)
         folds.append(f)
 
     if np.any(y_pred == -1):
@@ -318,10 +334,13 @@ def run_one(X, y, run_idx, cfg, filter_mode="shap", optimizer_class=RIMELF_Optim
 
     metrics = compute_metrics(y, y_pred, n_classes)
     auc_folds = [f["fold_test_auc"] for f in folds]
-    return {
+    res = {
         "run": run_idx,
         "seed": seed,
         "protocol_version": PROTOCOL_VERSION,
+        "checkpoint_schema": CHECKPOINT_SCHEMA,
+        "dataset": dataset_name,
+        "n_classes": n_classes,
         "n_outer_folds": n_outer,
         **metrics,
         **aggregate_fold_auc(auc_folds),     # auc = میانگین AUC fold ها؛ auc_fold_std بین fold ها
@@ -335,6 +354,189 @@ def run_one(X, y, run_idx, cfg, filter_mode="shap", optimizer_class=RIMELF_Optim
         "time_total_s": float(time.perf_counter() - t_run),
         "folds": folds,
     }
+    verify_run_record(res)
+    return res
+
+
+# ----------------------------------------------------------------------------------------
+# بازبینی‌پذیری چک‌پوینت: پیش‌بینی‌های ذخیره‌شده‌ی هر fold بیرونی
+# ----------------------------------------------------------------------------------------
+AUDIT_FOLD_KEYS = ("dataset", "protocol_version", "run", "run_seed", "fold_seed", "outer_fold",
+                   "n_outer_folds", "test_idx", "test_sample_ids", "y_true", "y_pred", "decision",
+                   "model_classes", "genes", "n_genes", "svm_cfg", "audit_source")
+
+
+def _fold_metadata(dataset_name, run_idx, run_seed, fold_seed, k, n_outer, sample_ids, source):
+    return {"dataset": dataset_name, "protocol_version": PROTOCOL_VERSION, "run": int(run_idx),
+            "run_seed": int(run_seed), "fold_seed": int(fold_seed), "outer_fold": int(k + 1),
+            "n_outer_folds": int(n_outer), "test_sample_ids": sample_ids, "audit_source": source}
+
+
+def _same(a, b, tol=1e-12):
+    return (np.isnan(a) and np.isnan(b)) or (not np.isnan(a) and not np.isnan(b) and abs(a - b) <= tol)
+
+
+def fold_metrics_from_record(f, n_classes):
+    """accuracy و AUC یک fold فقط از y_true / y_pred / decision ذخیره‌شده (همون توابع گزارش)."""
+    y_true, y_pred = np.asarray(f["y_true"]), np.asarray(f["y_pred"])
+    acc = float(np.mean(y_pred == y_true))
+    auc = fold_auc(y_true, np.asarray(f["decision"], dtype=float), n_classes,
+                   model_classes=f.get("model_classes"))
+    return acc, auc
+
+
+def verify_fold_record(f, n_classes):
+    """پیش‌بینی‌های ذخیره‌شده باید دقیقاً accuracy و AUC گزارش‌شده‌ی همون fold رو بدن."""
+    missing = [k for k in AUDIT_FOLD_KEYS if k not in f]
+    if missing:
+        raise AssertionError(f"fold record بدون فیلدهای بازبینی: {missing}")
+    n = len(f["test_idx"])
+    if not (len(f["y_true"]) == len(f["y_pred"]) == len(f["decision"]) == len(f["test_sample_ids"]) == n):
+        raise AssertionError("طول اندیس/برچسب/پیش‌بینی/decision یک fold یکسان نیست")
+    if f["n_genes"] != len(f["genes"]):
+        raise AssertionError("n_genes با تعداد ژن‌های ذخیره‌شده نمی‌خونه")
+    acc, auc = fold_metrics_from_record(f, n_classes)
+    if acc != f["fold_test_accuracy"] or not _same(auc, f["fold_test_auc"]):
+        raise AssertionError(
+            f"run {f['run']} fold {f['outer_fold']}: پیش‌بینی‌های ذخیره‌شده acc={acc}, AUC={auc} می‌دن، "
+            f"گزارش‌شده acc={f['fold_test_accuracy']}, AUC={f['fold_test_auc']}")
+    return acc, auc
+
+
+def verify_run_record(run, n_classes=None):
+    """کل یک run از روی پیش‌بینی‌های ذخیره‌شده: هر نمونه دقیقاً یک بار در Outer Test، معیارهای
+    برچسبی (تجمیع out-of-fold) و AUC (میانگین fold ها) دقیقاً همون اعداد ذخیره‌شده."""
+    n_classes = int(n_classes if n_classes is not None else run["n_classes"])
+    folds = run["folds"]
+    if len(folds) != run["n_outer_folds"]:
+        raise AssertionError(f"run {run['run']}: {len(folds)} fold ذخیره شده، {run['n_outer_folds']} انتظار")
+    idx = np.concatenate([np.asarray(f["test_idx"], dtype=int) for f in folds])
+    if len(np.unique(idx)) != len(idx) or not np.array_equal(np.sort(idx), np.arange(len(idx))):
+        raise AssertionError(f"run {run['run']}: هر نمونه باید دقیقاً یک بار در Outer Test باشه")
+    y_true, y_pred = np.empty(len(idx), int), np.empty(len(idx), int)
+    for f in folds:
+        verify_fold_record(f, n_classes)
+        y_true[f["test_idx"]], y_pred[f["test_idx"]] = f["y_true"], f["y_pred"]
+    m = compute_metrics(y_true, y_pred, n_classes)
+    agg = aggregate_fold_auc([f["fold_test_auc"] for f in folds])
+    for k in ("accuracy", "balanced_accuracy", "macro_f1", "mcc", "sensitivity", "specificity"):
+        if not _same(m[k], run[k]):
+            raise AssertionError(f"run {run['run']}: {k} از پیش‌بینی‌ها = {m[k]}، ذخیره‌شده = {run[k]}")
+    for k in ("auc", "auc_fold_std"):
+        if not _same(agg[k], run[k]):
+            raise AssertionError(f"run {run['run']}: {k} از AUC fold ها = {agg[k]}، ذخیره‌شده = {run[k]}")
+    if len(run["auc_folds"]) != len(folds) or not all(
+            _same(a, f["fold_test_auc"]) for a, f in zip(run["auc_folds"], folds)):
+        raise AssertionError(f"run {run['run']}: auc_folds با fold ها نمی‌خونه")
+    return m
+
+
+def _upgrade_schema1_run(run, X, y, groups, dataset_name):
+    """چک‌پوینت قالب ۱ (اولین نسخه‌ی v3) پیش‌بینی‌های تک‌تک نمونه‌ها رو نداره. اون‌ها رو بدون اجرای
+    دوباره‌ی جستجو بازسازی می‌کنه: همون split بیرونی (همون seed) و *فقط* مدل نهایی هر fold —
+    Pipeline[FoldPreprocessor, SVC] با ژن‌ها و کانفیگ SVM ذخیره‌شده، fit روی Outer Train (قطعی؛
+    SVC تصادفی نیست) — دوباره ساخته می‌شه. بعد باید دقیقاً همون accuracy و AUC هر fold و همون
+    معیارهای run رو بده، وگرنه خطا (یعنی کد یا داده از زمان اون run عوض شده و چک‌پوینت قابل
+    استفاده نیست). نتایج ذخیره‌شده هیچ‌وقت تغییر نمی‌کنن؛ فقط فیلدهای بازبینی اضافه می‌شن."""
+    n_classes = int(len(np.unique(y)))
+    splits = list(outer_splits(y, run["n_outer_folds"], run["seed"], groups))
+    if len(splits) != len(run["folds"]):
+        raise AssertionError(f"run {run['run']}: تعداد fold چک‌پوینت با split فعلی نمی‌خونه")
+    for k, ((tr, te), f) in enumerate(zip(splits, run["folds"])):
+        if f["n_train"] != len(tr):
+            raise AssertionError(f"run {run['run']} fold {k + 1}: n_train={f['n_train']} ولی split فعلی {len(tr)}")
+        clf = make_model(f["svm_cfg"]).fit(X.iloc[tr][f["genes"]], y[tr])
+        Xte = X.iloc[te][f["genes"]]
+        f.update({"test_idx": np.asarray(te).tolist(), "y_true": y[te].tolist(),
+                  "y_pred": clf.predict(Xte).tolist(),
+                  "decision": np.asarray(clf.decision_function(Xte), dtype=float).tolist(),
+                  "model_classes": np.asarray(clf.classes_).tolist()})
+        f.update(_fold_metadata(dataset_name, run["run"], run["seed"], run["seed"] + k, k,
+                                run["n_outer_folds"], X.index[np.asarray(te)].tolist(),
+                                "reconstructed_final_model"))
+    run.setdefault("dataset", dataset_name)
+    run.setdefault("n_classes", n_classes)
+    verify_run_record(run, n_classes)          # هر عدم تطابق -> AssertionError
+    run["checkpoint_schema"] = CHECKPOINT_SCHEMA
+    return run
+
+
+def _write_checkpoint(path, dataset_name, variant, h, groups, runs, class_names=None):
+    payload = {"dataset": dataset_name, "variant": variant, "cfg_hash": h,
+               "protocol_version": PROTOCOL_VERSION, "checkpoint_schema": CHECKPOINT_SCHEMA,
+               "replicate_groups": describe_replicates(groups) if groups is not None else [],
+               "runs": runs}
+    if class_names is not None:
+        payload["class_names"] = [str(c) for c in class_names]
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False,
+                  default=lambda o: o.item() if hasattr(o, "item") else str(o))
+    os.replace(tmp, path)                      # نوشتن اتمی: چک‌پوینت نصفه‌نیمه نمی‌مونه
+
+
+def _load_checkpoint(path, dataset_name, variant, h, X, y, groups, verbose=True):
+    """چک‌پوینت فقط وقتی دوباره استفاده می‌شه که دقیقاً همین دیتاست/variant/پیکربندی/پروتکل باشه.
+    قالب ۱ -> ارتقا (با نسخه‌ی پشتیبان از فایل اصلی)؛ قالب ناشناخته/جدیدتر -> خطا."""
+    with open(path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    expect = {"dataset": dataset_name, "variant": variant, "cfg_hash": h,
+              "protocol_version": PROTOCOL_VERSION}
+    bad = {k: (data.get(k), v) for k, v in expect.items() if data.get(k) != v}
+    bad.update({f"runs[{r.get('run')}].protocol_version": (r.get("protocol_version"), PROTOCOL_VERSION)
+                for r in data.get("runs", []) if r.get("protocol_version") != PROTOCOL_VERSION})
+    if bad:
+        raise ValueError(f"چک‌پوینت ناسازگار، دوباره استفاده نمی‌شه: {path} -> {bad}")
+    schema = data.get("checkpoint_schema", 1)
+    if schema > CHECKPOINT_SCHEMA:
+        raise ValueError(f"چک‌پوینت با قالب {schema} از نسخه‌ی جدیدتر کد ساخته شده ({path})")
+    runs = data["runs"]
+    if schema < CHECKPOINT_SCHEMA or any(r.get("checkpoint_schema", 1) < CHECKPOINT_SCHEMA for r in runs):
+        legacy = [r for r in runs if r.get("checkpoint_schema", 1) < CHECKPOINT_SCHEMA]
+        for r in legacy:
+            _upgrade_schema1_run(r, X, y, groups, dataset_name)
+        backup = path[:-len(".json")] + f".schema{schema}.bak.json"
+        if not os.path.exists(backup):
+            import shutil
+            shutil.copy2(path, backup)
+        if verbose:
+            print(f"🔎 [{dataset_name} | {variant}] {len(legacy)} run قالب قدیمی چک‌پوینت: پیش‌بینی‌های "
+                  f"Outer Test از مدل نهایی ذخیره‌شده بازسازی و با معیارهای ثبت‌شده تطبیق داده شد "
+                  f"(نسخه‌ی اصلی: {os.path.basename(backup)})")
+        return runs, True
+    for r in runs:
+        verify_run_record(r)
+    return runs, False
+
+
+def predictions_frame(runs, class_names=None):
+    """جدول پیش‌بینی‌های Outer Test: یک ردیف برای هر (run, fold بیرونی, نمونه)."""
+    rows = []
+    for r in runs:
+        for f in r["folds"]:
+            cfg = f["svm_cfg"]
+            dec = np.asarray(f["decision"], dtype=float)
+            for i in range(len(f["test_idx"])):
+                row = {"dataset": f["dataset"], "protocol": f"nested-v{f['protocol_version']}",
+                       "run": f["run"], "run_seed": f["run_seed"], "fold_seed": f["fold_seed"],
+                       "outer_fold": f["outer_fold"], "sample_index": f["test_idx"][i],
+                       "sample_id": f["test_sample_ids"][i],
+                       "y_true": f["y_true"][i], "y_pred": f["y_pred"][i]}
+                if class_names is not None:
+                    row["y_true_name"] = class_names[f["y_true"][i]]
+                    row["y_pred_name"] = class_names[f["y_pred"][i]]
+                if dec.ndim == 1:
+                    row["decision"] = dec[i]                 # دوکلاسه: مثبت = کلاس با برچسب ۱
+                else:
+                    for c in range(dec.shape[1]):
+                        row[f"decision_{c}"] = dec[i, c]     # چندکلاسه: ستون c = one-vs-rest کلاس c
+                row.update({"n_genes": f["n_genes"], "genes": ";".join(f["genes"]),
+                            "kernel": cfg.get("kernel"), "C": cfg.get("C"),
+                            "gamma": cfg.get("gamma"), "class_weight": cfg.get("class_weight"),
+                            "fold_test_accuracy": f["fold_test_accuracy"],
+                            "fold_test_auc": f["fold_test_auc"], "audit_source": f["audit_source"]})
+                rows.append(row)
+    return pd.DataFrame(rows)
 
 
 def _cfg_hash(cfg, filter_mode, optimizer_class, fixed_svm_cfg, top_k=None):
@@ -367,8 +569,10 @@ def resolve_groups(X, groups="auto", verbose=True):
 
 def run_nested(X, y, dataset_name, cfg, n_runs=30, filter_mode="shap",
                optimizer_class=RIMELF_Optimizer, fixed_svm_cfg=None,
-               variant="full", checkpoint_dir=None, verbose=True, groups="auto", top_k=None):
-    """R اجرای مستقل از پروتکل nested. هر run بلافاصله بعد از تموم شدن چک‌پوینت می‌شه."""
+               variant="full", checkpoint_dir=None, verbose=True, groups="auto", top_k=None,
+               class_names=None):
+    """R اجرای مستقل از پروتکل nested. هر run بلافاصله بعد از تموم شدن چک‌پوینت می‌شه.
+    class_names (اختیاری): اسم کلاس‌ها به ترتیب برچسب‌های ۰..C-1، فقط برای ثبت در چک‌پوینت."""
     y = np.asarray(y)
     groups = resolve_groups(X, groups, verbose=verbose)
     h = _cfg_hash(cfg, filter_mode, optimizer_class, fixed_svm_cfg, top_k)
@@ -379,8 +583,9 @@ def run_nested(X, y, dataset_name, cfg, n_runs=30, filter_mode="shap",
         safe = str(dataset_name).replace(" ", "_").replace("/", "_")
         ckpt = os.path.join(checkpoint_dir, f"nested_{safe}_{variant}_{h}.json")
         if os.path.exists(ckpt):
-            with open(ckpt, "r", encoding="utf-8") as f:
-                runs = json.load(f)["runs"]
+            runs, upgraded = _load_checkpoint(ckpt, dataset_name, variant, h, X, y, groups, verbose)
+            if upgraded:
+                _write_checkpoint(ckpt, dataset_name, variant, h, groups, runs, class_names)
             if runs and verbose:
                 print(f"♻️  [{dataset_name} | {variant}] {len(runs)} run از قبل ذخیره شده — ادامه")
     done = {r["run"] for r in runs}
@@ -391,7 +596,8 @@ def run_nested(X, y, dataset_name, cfg, n_runs=30, filter_mode="shap",
         if verbose:
             print(f"\n▶️  [{dataset_name} | {variant}] run {r}/{n_runs} (seed={1000 * r})")
         res = run_one(X, y, r, cfg, filter_mode, optimizer_class, fixed_svm_cfg,
-                      verbose=verbose, tag=variant, groups=groups, top_k=top_k)
+                      verbose=verbose, tag=variant, groups=groups, top_k=top_k,
+                      dataset_name=dataset_name)
         runs.append(res)
         runs.sort(key=lambda d: d["run"])
         if verbose:
@@ -402,12 +608,7 @@ def run_nested(X, y, dataset_name, cfg, n_runs=30, filter_mode="shap",
                   f"(inner search fitness={res['mean_inner_search_fitness'] * 100:.2f}%) | "
                   f"{res['time_total_s'] / 60:.1f} min")
         if ckpt:
-            with open(ckpt, "w", encoding="utf-8") as f:
-                json.dump({"dataset": dataset_name, "variant": variant, "cfg_hash": h,
-                           "protocol_version": PROTOCOL_VERSION,
-                           "replicate_groups": describe_replicates(groups) if groups is not None else [],
-                           "runs": runs}, f, ensure_ascii=False,
-                          default=lambda o: o.item() if hasattr(o, "item") else str(o))
+            _write_checkpoint(ckpt, dataset_name, variant, h, groups, runs, class_names)
 
     runs = [r for r in runs if r["run"] <= n_runs]
     return {"dataset": dataset_name, "variant": variant, "runs": runs,

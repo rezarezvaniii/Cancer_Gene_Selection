@@ -1,6 +1,28 @@
 # چی عوض شد و چرا
 
-## (جدیدترین) پروتکل nested نسخه‌ی ۳ (`PROTOCOL_VERSION = 3`)
+## (جدیدترین) بازبینی‌پذیری چک‌پوینت — قالب ۲ (`CHECKPOINT_SCHEMA = 2`؛ پروتکل همچنان ۳)
+هیچ تغییری در روش علمی، split ها، seed ها، پیش‌پردازش، SHAP، RIME-LF، Lévy flight، فیتنس، انتخاب
+SVM، محاسبه یا تجمیع معیارها نیست؛ فقط خروجی‌ها کامل‌تر ذخیره می‌شن.
+- هر fold بیرونی در چک‌پوینت حالا این‌ها رو هم داره: `dataset`، `protocol_version`، `run`،
+  `run_seed`، `fold_seed`، `outer_fold` (۱..K)، `test_idx` (موقعیت سطر در داده‌ی بارگذاری‌شده)،
+  `test_sample_ids` (index دیتافریم)، `y_true`، `y_pred`، `decision` (همون decision_function که AUC
+  ازش حساب شد؛ دوکلاسه: مثبت = برچسب ۱؛ چندکلاسه: ماتریس ovr)، `model_classes`، `audit_source`؛
+  و مثل قبل `genes`، `n_genes`، `svm_cfg`. هر run: `checkpoint_schema`، `dataset`، `n_classes`. فایل
+  چک‌پوینت: `checkpoint_schema` و (از main.py) `class_names`. نوشتن چک‌پوینت اتمی شد.
+- `verify_fold_record` / `verify_run_record`: معیارهای ذخیره‌شده باید دقیقاً از همین پیش‌بینی‌ها
+  بازتولید بشن؛ موقع ساخت هر run و موقع بارگذاری هر چک‌پوینت اجرا می‌شن.
+- خروجی جدید `outer_test_predictions_<ds>.csv` (یک ردیف برای هر run × fold × نمونه).
+- **سازگاری:** hash پیکربندی عوض نشده (`6b62b3c326` برای `main.CFG`)، پس چک‌پوینت‌های v3 موجود
+  پیدا و ادامه داده می‌شن. چک‌پوینت قالب ۱ موقع بارگذاری ارتقا داده می‌شه: فقط مدل نهایی هر fold
+  (ژن‌ها و کانفیگ SVM ذخیره‌شده، fit روی همون Outer Train) دوباره ساخته می‌شه — جستجو دوباره
+  اجرا نمی‌شه — و باید دقیقاً accuracy/AUC هر fold و معیارهای run ثبت‌شده رو بده، وگرنه خطا.
+  این fold ها `audit_source = "reconstructed_final_model"` دارن (بقیه `"recorded"`). نسخه‌ی اصلی
+  فایل به `*.schema1.bak.json` کپی می‌شه. چک‌پوینت با پروتکل/دیتاست/variant/hash متفاوت یا قالب
+  جدیدتر رد می‌شه (`ValueError`)؛ پیش‌بینی دست‌کاری‌شده `AssertionError` می‌ده.
+- ۹ تست جدید در `tests/test_leakage.py` (مجموع ۴۴)؛ `tests/smoke_scripts.py` فایل پیش‌بینی و
+  چک‌پوینت SRBCT رو هم بررسی می‌کنه.
+
+## پروتکل nested نسخه‌ی ۳ (`PROTOCOL_VERSION = 3`)
 - **پیش‌پردازش داخل CV داخلی:** مدل CV داخلی (فیتنس RIME-LF و انتخاب کرنل) حالا
   `Pipeline[FoldPreprocessor, SVC]` است و روی ستون‌های *خام* استخر SHAP اجرا می‌شه؛ پس حذف ژن
   all-NaN، imputation، حذف ژن بدون واریانس و z-score در هر fold داخلی فقط روی Inner Train fit

@@ -266,7 +266,7 @@ class TestOuterTestIsolation(unittest.TestCase):
                         RIMELF_Optimizer, None)
         self.assertGreater(fits["ndarray"], 0)     # fit های CV داخلی هم بررسی شدن
         self.assertEqual(fits["df"], 2)
-        self.assertEqual(len(out["pred"]), len(te))
+        self.assertEqual(len(out["y_pred"]), len(te))
 
     def test_learning_is_invariant_to_outer_test_content(self):
         """اگه X و y نمونه‌های تست رو کاملاً عوض کنیم، هیچ چیزِ یادگرفته‌شده نباید عوض بشه."""
@@ -525,6 +525,206 @@ class TestEndToEnd(unittest.TestCase):
         with mock.patch.object(nested_cv, "PROTOCOL_VERSION", 1):
             h0 = nested_cv._cfg_hash(TINY_CFG, "shap", RIMELF_Optimizer, None)
         self.assertNotEqual(h0, h1)
+
+
+# ======================================================================================
+class TestCheckpointAuditability(unittest.TestCase):
+    """قالب چک‌پوینت ۲: پیش‌بینی‌های Outer Test هر fold ذخیره می‌شن و معیارها رو بازتولید می‌کنن."""
+
+    AUDIT_DROP = ("dataset", "protocol_version", "run", "run_seed", "fold_seed", "outer_fold",
+                  "n_outer_folds", "test_idx", "test_sample_ids", "y_true", "y_pred", "decision",
+                  "model_classes", "audit_source")
+
+    def _run_to_disk(self, d, n_classes=2, name="toy", seed=9):
+        X, y = synthetic(n=60, d=60, signal=1.2, seed=seed, n_classes=n_classes)
+        X.index = [f"S{i:03d}" for i in range(len(X))]          # شناسه‌ی نمونه ≠ موقعیت
+        res = quiet(nested_cv.run_nested, X, y, name, TINY_CFG, n_runs=1, checkpoint_dir=d,
+                    class_names=[f"c{k}" for k in range(n_classes)])
+        path = [os.path.join(d, f) for f in os.listdir(d) if f.endswith(".json")]
+        self.assertEqual(len(path), 1)
+        import json
+        with open(path[0], encoding="utf-8") as fh:
+            return X, y, res, path[0], json.load(fh)
+
+    def _check_saved_predictions_reproduce_metrics(self, n_classes):
+        from sklearn.metrics import (roc_auc_score, accuracy_score, balanced_accuracy_score,
+                                     f1_score, matthews_corrcoef)
+        with tempfile.TemporaryDirectory() as d:
+            X, y, res, _, ck = self._run_to_disk(d, n_classes)
+        self.assertEqual((ck["protocol_version"], ck["checkpoint_schema"]), (3, 2))
+        self.assertEqual(ck["class_names"], [f"c{k}" for k in range(n_classes)])
+        run = ck["runs"][0]
+        self.assertEqual(run["folds"], res["runs"][0]["folds"])  # روی دیسک = در حافظه
+        expected_splits = list(StratifiedKFold(5, shuffle=True, random_state=1000).split(X, y))
+        pooled_true, pooled_pred = np.full(len(y), -1), np.full(len(y), -1)
+        for k, f in enumerate(run["folds"]):
+            # متادیتا
+            self.assertEqual((f["dataset"], f["protocol_version"], f["run"], f["run_seed"],
+                              f["fold_seed"], f["outer_fold"], f["audit_source"]),
+                             ("toy", 3, 1, 1000, 1000 + k, k + 1, "recorded"))
+            self.assertEqual(f["n_genes"], len(f["genes"]))
+            self.assertTrue(set(f["genes"]) <= set(X.columns))
+            self.assertIn("kernel", f["svm_cfg"])
+            # همون split بیرونی قبلی؛ برچسب‌های درست از داده؛ شناسه‌ی نمونه‌ها
+            np.testing.assert_array_equal(f["test_idx"], expected_splits[k][1])
+            np.testing.assert_array_equal(f["y_true"], y[f["test_idx"]])
+            self.assertEqual(f["test_sample_ids"], list(X.index[f["test_idx"]]))
+            # بازتولید مستقل accuracy و AUC همین fold (فقط sklearn، نه کد پروژه)
+            yt, yp = np.array(f["y_true"]), np.array(f["y_pred"])
+            dec = np.array(f["decision"])
+            self.assertEqual(accuracy_score(yt, yp), f["fold_test_accuracy"])
+            if n_classes == 2:
+                auc = roc_auc_score(yt, dec)
+            else:
+                auc = np.mean([roc_auc_score((yt == c).astype(int), dec[:, c])
+                               for c in range(n_classes)])
+            self.assertAlmostEqual(auc, f["fold_test_auc"], places=12)
+            self.assertAlmostEqual(auc, run["auc_folds"][k], places=12)
+            pooled_true[f["test_idx"]], pooled_pred[f["test_idx"]] = yt, yp
+        self.assertTrue((pooled_true >= 0).all())
+        # معیارهای run (تجمیع out-of-fold، بدون تغییر روش) از همین پیش‌بینی‌ها
+        self.assertEqual(accuracy_score(pooled_true, pooled_pred), run["accuracy"])
+        self.assertAlmostEqual(balanced_accuracy_score(pooled_true, pooled_pred),
+                               run["balanced_accuracy"], places=12)
+        self.assertAlmostEqual(f1_score(pooled_true, pooled_pred, average="macro"),
+                               run["macro_f1"], places=12)
+        self.assertAlmostEqual(matthews_corrcoef(pooled_true, pooled_pred), run["mcc"], places=12)
+        self.assertAlmostEqual(np.mean(run["auc_folds"]), run["auc"], places=12)
+        nested_cv.verify_run_record(run)
+
+    def test_saved_predictions_reproduce_fold_accuracy_and_auc_binary(self):
+        self._check_saved_predictions_reproduce_metrics(2)
+
+    def test_saved_predictions_reproduce_fold_accuracy_and_auc_multiclass(self):
+        self._check_saved_predictions_reproduce_metrics(3)
+
+    def test_saved_predictions_are_those_of_the_final_fold_model(self):
+        """y_pred / decision ذخیره‌شده = خروجی همون FoldModel ای که روی Outer Test ارزیابی شد."""
+        X, y = synthetic(n=50, d=50, seed=12)
+        models = []
+        real = nested_cv.fit_fold_model
+
+        def capture(*a, **kw):
+            m = real(*a, **kw)
+            models.append(m)
+            return m
+        with mock.patch.object(nested_cv, "fit_fold_model", capture):
+            r = quiet(nested_cv.run_one, X, y, 1, TINY_CFG, verbose=False)
+        self.assertEqual(len(models), len(r["folds"]))
+        for m, f in zip(models, r["folds"]):
+            pred, dec = m.predict(X.iloc[f["test_idx"]])
+            np.testing.assert_array_equal(pred, f["y_pred"])
+            np.testing.assert_array_equal(np.asarray(dec, dtype=float), f["decision"])
+            self.assertEqual((m.genes, m.svm_cfg), (f["genes"], f["svm_cfg"]))
+
+    def test_corrupted_predictions_are_detected(self):
+        X, y = synthetic(n=50, d=50, seed=13)
+        r = quiet(nested_cv.run_one, X, y, 1, TINY_CFG, verbose=False)
+        import copy
+        bad = copy.deepcopy(r)
+        bad["folds"][0]["y_pred"][0] = 1 - bad["folds"][0]["y_pred"][0]
+        with self.assertRaises(AssertionError):
+            nested_cv.verify_run_record(bad)
+        bad = copy.deepcopy(r)
+        bad["folds"][1]["decision"] = list(-np.asarray(bad["folds"][1]["decision"]))
+        with self.assertRaises(AssertionError):
+            nested_cv.verify_run_record(bad)
+
+    def test_schema1_checkpoint_upgraded_without_rerunning_search(self):
+        """چک‌پوینت قدیمی v3 (بدون پیش‌بینی‌ها) دوباره استفاده می‌شه: فقط مدل نهایی هر fold بازسازی
+        و با اعداد ثبت‌شده تطبیق داده می‌شه؛ هیچ نتیجه‌ای عوض نمی‌شه و جستجو دوباره اجرا نمی‌شه."""
+        import json
+        with tempfile.TemporaryDirectory() as d:
+            X, y, res, path, ck = self._run_to_disk(d, 2, name="legacy")
+            original = ck["runs"][0]
+            legacy = json.loads(json.dumps(ck))
+            legacy.pop("checkpoint_schema"), legacy.pop("class_names")
+            for r in legacy["runs"]:
+                for k in ("checkpoint_schema", "dataset", "n_classes"):
+                    r.pop(k)
+                for f in r["folds"]:
+                    for k in self.AUDIT_DROP:
+                        f.pop(k)
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump(legacy, fh)
+            with mock.patch.object(nested_cv, "run_one",
+                                   side_effect=AssertionError("search must not rerun")):
+                res2 = quiet(nested_cv.run_nested, X, y, "legacy", TINY_CFG, n_runs=1,
+                             checkpoint_dir=d)
+            up = res2["runs"][0]
+            for k in nested_cv.METRIC_KEYS + ["auc_folds", "auc_fold_std", "mean_n_genes"]:
+                self.assertEqual(up[k], original[k], k)
+            for f_up, f_orig in zip(up["folds"], original["folds"]):
+                self.assertEqual(f_up["audit_source"], "reconstructed_final_model")
+                for k in ("test_idx", "test_sample_ids", "y_true", "y_pred", "genes", "svm_cfg",
+                          "fold_test_accuracy", "fold_test_auc", "outer_fold", "fold_seed"):
+                    self.assertEqual(f_up[k], f_orig[k], k)
+                np.testing.assert_allclose(f_up["decision"], f_orig["decision"], rtol=0, atol=1e-9)
+            with open(path, encoding="utf-8") as fh:
+                self.assertEqual(json.load(fh)["checkpoint_schema"], 2)   # فایل ارتقا یافت
+            backup = path[:-5] + ".schema1.bak.json"
+            with open(backup, encoding="utf-8") as fh:
+                self.assertEqual(json.load(fh), legacy)                 # نسخه‌ی اصلی دست‌نخورده
+
+    def test_schema1_upgrade_refuses_mismatching_results(self):
+        import json
+        with tempfile.TemporaryDirectory() as d:
+            X, y, res, path, ck = self._run_to_disk(d, 2, name="legacy_bad")
+            ck.pop("checkpoint_schema")
+            for r in ck["runs"]:
+                r.pop("checkpoint_schema")
+                for f in r["folds"]:
+                    for k in self.AUDIT_DROP:
+                        f.pop(k)
+            # نتیجه‌ی ثبت‌شده با مدل نهایی بازسازی‌شده نمی‌خونه (مثلاً کد/داده عوض شده)
+            f = ck["runs"][0]["folds"][2]
+            f["fold_test_accuracy"] = f["fold_test_accuracy"] - 1.0 / 12
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump(ck, fh)
+            with self.assertRaises(AssertionError):
+                quiet(nested_cv.run_nested, X, y, "legacy_bad", TINY_CFG, n_runs=1,
+                      checkpoint_dir=d)
+
+    def test_incompatible_checkpoints_are_rejected(self):
+        import json
+        for field, value in (("protocol_version", 2), ("checkpoint_schema", 99),
+                             ("dataset", "other.arff"), ("cfg_hash", "deadbeef00")):
+            with self.subTest(field=field), tempfile.TemporaryDirectory() as d:
+                X, y, res, path, ck = self._run_to_disk(d, 2)
+                ck[field] = value
+                with open(path, "w", encoding="utf-8") as fh:
+                    json.dump(ck, fh)
+                with self.assertRaises(ValueError):
+                    quiet(nested_cv.run_nested, X, y, "toy", TINY_CFG, n_runs=2, checkpoint_dir=d)
+        with tempfile.TemporaryDirectory() as d:          # پیش‌بینی دست‌کاری‌شده در قالب ۲
+            X, y, res, path, ck = self._run_to_disk(d, 2)
+            f = ck["runs"][0]["folds"][0]
+            f["y_pred"][0] = 1 - f["y_pred"][0]
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump(ck, fh)
+            with self.assertRaises(AssertionError):
+                quiet(nested_cv.run_nested, X, y, "toy", TINY_CFG, n_runs=2, checkpoint_dir=d)
+
+    def test_checkpoint_hash_unchanged_by_schema(self):
+        """قالب ذخیره‌سازی روی نتایج اثری نداره، پس hash پیکربندی (و نام فایل چک‌پوینت‌های v3
+        موجود، مثلاً outputs_protocol_v3_ovarian_colon) عوض نمی‌شه."""
+        import main as main_mod
+        h = nested_cv._cfg_hash(main_mod.CFG, "shap", RIMELF_Optimizer, None)
+        self.assertEqual(h, "6b62b3c326")
+        with mock.patch.object(nested_cv, "CHECKPOINT_SCHEMA", 7):
+            self.assertEqual(nested_cv._cfg_hash(main_mod.CFG, "shap", RIMELF_Optimizer, None), h)
+
+    def test_predictions_frame(self):
+        with tempfile.TemporaryDirectory() as d:
+            X, y, res, _, ck = self._run_to_disk(d, 3)
+        df = nested_cv.predictions_frame(ck["runs"], ck["class_names"])
+        self.assertEqual(len(df), len(y))
+        self.assertEqual(sorted(df["sample_index"]), list(range(len(y))))
+        self.assertTrue({"dataset", "protocol", "run", "run_seed", "outer_fold", "sample_id",
+                         "y_true", "y_pred", "decision_0", "decision_2", "genes", "n_genes",
+                         "kernel", "C", "audit_source"} <= set(df.columns))
+        for k, g in df.groupby("outer_fold"):
+            self.assertAlmostEqual((g.y_true == g.y_pred).mean(), g.fold_test_accuracy.iloc[0])
 
 
 # ======================================================================================

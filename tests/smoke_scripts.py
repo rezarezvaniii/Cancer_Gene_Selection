@@ -58,6 +58,22 @@ def main():
         assert "auc_fold_level (mean ± std over all R×K outer folds)" in s.columns
         pr = pd.read_csv(os.path.join(tmp, "per_run_results.csv"))
         assert {"auc", "auc_fold_std", "n_auc_folds_valid", "n_auc_folds_invalid"} <= set(pr.columns)
+        # بازبینی‌پذیری: پیش‌بینی‌های Outer Test ذخیره‌شده معیارهای گزارش‌شده رو بازتولید می‌کنن
+        import glob
+        import json
+        from src.nested_cv import verify_run_record, CHECKPOINT_SCHEMA
+        (ck_path,) = glob.glob(os.path.join(tmp, "run_checkpoints", "nested_SRBCT.arff_full_*.json"))
+        with open(ck_path, encoding="utf-8") as fh:
+            ck = json.load(fh)
+        assert ck["checkpoint_schema"] == CHECKPOINT_SCHEMA and ck["replicate_groups"], ck.keys()
+        for r in ck["runs"]:
+            verify_run_record(r)
+        preds = pd.read_csv(os.path.join(tmp, "outer_test_predictions_SRBCT.arff.csv"))
+        assert len(preds) == 83 and preds["sample_index"].nunique() == 83, len(preds)
+        assert {"decision_0", "decision_3", "y_true_name", "genes", "kernel"} <= set(preds.columns)
+        assert abs((preds.y_true == preds.y_pred).mean() - pr["accuracy"].iloc[0]) < 1e-6
+        # گروه نمونه‌ی تکراری (ردیف ۹ و ۷۲) در یک fold بیرونی
+        assert preds.set_index("sample_index").loc[[9, 72], "outer_fold"].nunique() == 1
     ok["main.py (SRBCT, replicate pair)"] = run("main.py", _main)
 
     ok["run_ablation.py"] = run("run_ablation.py", lambda: run_ablation.main(

@@ -21,7 +21,10 @@
                           auc_fold_level = میانگین ± انحراف معیار همه‌ی R×K AUC fold-level)
     per_run_results.csv   هر ۳۰ run جدا (برای Wilcoxon و جدول ضمیمه)
     gene_frequency_<ds>.csv  هر ژن در چند درصد از ۱۵۰ مدل fold انتخاب شده
-    run_checkpoints/      جزئیات کامل هر fold (ژن‌ها، کرنل، تاریخچه‌ی همگرایی، زمان‌ها)
+    outer_test_predictions_<ds>.csv  پیش‌بینی Outer Test هر نمونه در هر run/fold (y_true، y_pred،
+                          decision_function، ژن‌ها و کانفیگ SVM همون fold) — برای بازبینی و ROC
+    run_checkpoints/      جزئیات کامل هر fold (ژن‌ها، کرنل، تاریخچه‌ی همگرایی، زمان‌ها، و
+                          پیش‌بینی‌های Outer Test؛ قالب چک‌پوینت: nested_cv.CHECKPOINT_SCHEMA)
     ردیف‌های summary/per_run برای دیتاست‌هایی که در این اجرا نیستن حفظ می‌شن (ادغام، نه بازنویسی).
 """
 
@@ -34,7 +37,8 @@ sys.stdout.reconfigure(encoding="utf-8")
 sys.stderr.reconfigure(encoding="utf-8")
 
 from src.data_loader import load_and_clean_data
-from src.nested_cv import run_nested, gene_frequency, METRIC_KEYS, PROTOCOL_VERSION
+from src.nested_cv import (run_nested, gene_frequency, predictions_frame, METRIC_KEYS,
+                           PROTOCOL_VERSION)
 from src.model_selector import ALGORITHMS
 
 
@@ -134,6 +138,8 @@ def save_outputs(results, class_names, output_dir=OUTPUT_DIR):
         pd.DataFrame([{"gene": g, "times_selected": c, "fraction_of_fold_models": round(p, 4)}
                       for g, c, p in freq]).to_csv(
             os.path.join(output_dir, f"gene_frequency_{ds}.csv"), index=False)
+        predictions_frame(res["runs"], class_names[ds]).to_csv(
+            os.path.join(output_dir, f"outer_test_predictions_{ds}.csv"), index=False)
 
     datasets = list(results)
     summary = _merge_csv(os.path.join(output_dir, "summary.csv"), pd.DataFrame(rows), datasets,
@@ -171,7 +177,7 @@ def main(argv=None):
             results[filename] = run_nested(
                 X, y, filename, cfg, n_runs=args.runs,
                 optimizer_class=ALGORITHMS[ALGORITHM], variant="full",
-                checkpoint_dir=ckpt_dir,
+                checkpoint_dir=ckpt_dir, class_names=class_names[filename],
             )
             summary_df = save_outputs(results, class_names, out_dir)
             s = results[filename]["summary"]
