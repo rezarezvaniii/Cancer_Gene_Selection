@@ -1,0 +1,2 @@
+Dataset,Protocol,Run,Seed,cv_accuracy,cv_balanced_accuracy,cv_macro_f1,cv_mcc,cv_sensitivity,cv_specificity,cv_auc,cv_accuracy_repeat_std,loocv_accuracy,loocv_balanced_accuracy,loocv_macro_f1,loocv_mcc,loocv_sensitivity,loocv_specificity,n_genes,genes,kernel,C,class_weight,search_fitness,time_total_s
+Leukemia-3c.csv,internal-cv-v1,1,1000,0.995833,0.997368,0.996719,0.993091,0.997368,0.997872,0.998302,0.009374,1.0,1.0,1.0,1.0,1.0,1.0,8,D00749_s_at;M11722_at;U23852_s_at;J03473_at;M55531_at;D11327_s_at;M98045_at;M38690_at,linear,1.0,,0.999867,449.3

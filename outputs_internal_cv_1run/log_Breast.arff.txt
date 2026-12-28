@@ -1,0 +1,22 @@
+
+======================================================================
+🚀 Breast.arff  (1 runs | Strategy I: whole-data gene selection + 10-fold CV / LOOCV (internal CV))
+======================================================================
+📂 Loading file: data/Breast.arff
+🎯 Target Column identified: 'Class'
+✅ Cleaned Classes: [0 1] -> ['non-relapse' 'relapse']
+✨ Final Data Shape: (97, 24481)
+🔗 1 replicate group(s) found (near-identical samples kept together in every train/test split): [[0, 1, 2, 3, 4, 5, 7, 13, 14, 17, 18, 19, 21, 25, 26, 27, 28, 30, 34, 35, 38, 39, 40, 41, 42, 44, 46, 47, 48, 49, 53, 54, 60, 63, 67, 68, 70, 73, 76, 78, 79, 80, 81, 82, 83, 84, 85, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96]]
+
+▶️  [Breast.arff | internal-cv] run های 1..1 (1 run، 1 پروسه)
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+   ✔️  run 1 (1/1): CV ACC=85.67% | LOOCV ACC=88.66% | genes=21 | kernel=rbf | 9.4 min
+
+✅ Breast.arff [Strategy I]: 10-fold CV ACC = 85.67 ± 0.00 | LOOCV ACC = 88.66 ± 0.00 | genes ≈ 21.0 (1 run)
+
+📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊
+    Dataset       Protocol  N Runs  cv_accuracy loocv_accuracy cv_balanced_accuracy      cv_auc mean_selected_genes
+Breast.arff internal-cv-v1       1 85.67 ± 0.00   88.66 ± 0.00         85.77 ± 0.00 0.98 ± 0.00          21.0 ± 0.0
+
+💾 خروجی‌ها در 'outputs_internal_cv_1run/Breast.arff/'

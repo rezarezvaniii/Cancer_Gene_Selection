@@ -1,0 +1,182 @@
+
+======================================================================
+🚀 Leukemia_GSE22529_U133A.arff  (1 runs × 5-fold nested CV)
+======================================================================
+📂 Loading file: data/Leukemia_GSE22529_U133A.arff
+🎯 Target Column identified: 'class'
+✅ Cleaned Classes: [0 1] -> ['CLL' 'normal_B_Cell']
+✨ Final Data Shape: (52, 22283)
+
+▶️  [Leukemia_GSE22529_U133A.arff | full] run 1/1 (seed=1000)
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 1 fold 1/5: test acc=90.91% | AUC=0.944 | inner search fitness=100.00% | genes=2 | kernel=rbf | 154s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 1 fold 2/5: test acc=100.00% | AUC=1.000 | inner search fitness=100.00% | genes=2 | kernel=linear | 190s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 1 fold 3/5: test acc=80.00% | AUC=0.875 | inner search fitness=100.00% | genes=2 | kernel=rbf | 182s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 1 fold 4/5: test acc=60.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 156s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 1 fold 5/5: test acc=90.00% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=rbf | 166s
+   ✔️  run 1: ACC=84.62% | BalAcc=86.92% | F1=80.45% | MCC=0.643 | AUC(fold mean)=0.964±0.055 | genes≈2.4 | (inner search fitness=100.00%) | 14.1 min
+
+✅ Leukemia_GSE22529_U133A.arff: ACC = 84.62 ± 0.00 (بر روی 1 run، فقط نمونه‌های دیده‌نشده)
+
+======================================================================
+🚀 CNS.arff  (1 runs × 5-fold nested CV)
+======================================================================
+📂 Loading file: data/CNS.arff
+🎯 Target Column identified: 'CLASS'
+✅ Cleaned Classes: [0 1] -> ['0' '1']
+✨ Final Data Shape: (60, 7129)
+
+▶️  [CNS.arff | full] run 1/1 (seed=1000)
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 1 fold 1/5: test acc=83.33% | AUC=0.829 | inner search fitness=97.87% | genes=12 | kernel=rbf | 234s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 1 fold 2/5: test acc=66.67% | AUC=0.438 | inner search fitness=97.96% | genes=26 | kernel=linear | 204s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 1 fold 3/5: test acc=83.33% | AUC=0.875 | inner search fitness=99.99% | genes=8 | kernel=linear | 298s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 1 fold 4/5: test acc=58.33% | AUC=0.531 | inner search fitness=99.98% | genes=11 | kernel=rbf | 310s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 1 fold 5/5: test acc=50.00% | AUC=0.281 | inner search fitness=91.76% | genes=11 | kernel=rbf | 156s
+   ✔️  run 1: ACC=68.33% | BalAcc=62.45% | F1=62.88% | MCC=0.269 | AUC(fold mean)=0.591±0.255 | genes≈13.6 | (inner search fitness=97.51%) | 20.0 min
+
+✅ CNS.arff: ACC = 68.33 ± 0.00 (بر روی 1 run، فقط نمونه‌های دیده‌نشده)
+
+======================================================================
+🚀 Leukemia.arff  (1 runs × 5-fold nested CV)
+======================================================================
+📂 Loading file: data/Leukemia.arff
+🎯 Target Column identified: 'CLASS'
+✅ Cleaned Classes: [0 1] -> ['ALL' 'AML']
+✨ Final Data Shape: (72, 7129)
+
+▶️  [Leukemia.arff | full] run 1/1 (seed=1000)
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 1 fold 1/5: test acc=93.33% | AUC=1.000 | inner search fitness=99.99% | genes=6 | kernel=rbf | 183s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 1 fold 2/5: test acc=86.67% | AUC=0.960 | inner search fitness=99.99% | genes=4 | kernel=linear | 154s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 1 fold 3/5: test acc=85.71% | AUC=0.956 | inner search fitness=100.00% | genes=3 | kernel=linear | 172s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 1 fold 4/5: test acc=92.86% | AUC=1.000 | inner search fitness=100.00% | genes=3 | kernel=linear | 191s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 1 fold 5/5: test acc=85.71% | AUC=1.000 | inner search fitness=99.99% | genes=4 | kernel=linear | 159s
+   ✔️  run 1: ACC=88.89% | BalAcc=87.74% | F1=87.74% | MCC=0.755 | AUC(fold mean)=0.983±0.023 | genes≈4.0 | (inner search fitness=99.99%) | 14.3 min
+
+✅ Leukemia.arff: ACC = 88.89 ± 0.00 (بر روی 1 run، فقط نمونه‌های دیده‌نشده)
+
+======================================================================
+🚀 MLL.arff  (1 runs × 5-fold nested CV)
+======================================================================
+📂 Loading file: data/MLL.arff
+🎯 Target Column identified: 'class'
+✅ Cleaned Classes: [0 1 2] -> ['ALL' 'AML' 'MLL']
+✨ Final Data Shape: (72, 12582)
+
+▶️  [MLL.arff | full] run 1/1 (seed=1000)
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 1 fold 1/5: test acc=66.67% | AUC=0.910 | inner search fitness=99.99% | genes=6 | kernel=linear | 189s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 1 fold 2/5: test acc=93.33% | AUC=1.000 | inner search fitness=99.99% | genes=8 | kernel=linear | 216s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 1 fold 3/5: test acc=78.57% | AUC=0.954 | inner search fitness=99.99% | genes=4 | kernel=linear | 279s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 1 fold 4/5: test acc=78.57% | AUC=0.944 | inner search fitness=99.99% | genes=5 | kernel=linear | 204s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 1 fold 5/5: test acc=92.86% | AUC=1.000 | inner search fitness=99.99% | genes=5 | kernel=linear | 189s
+   ✔️  run 1: ACC=81.94% | BalAcc=81.63% | F1=81.53% | MCC=0.730 | AUC(fold mean)=0.961±0.039 | genes≈5.6 | (inner search fitness=99.99%) | 17.9 min
+
+✅ MLL.arff: ACC = 81.94 ± 0.00 (بر روی 1 run، فقط نمونه‌های دیده‌نشده)
+
+======================================================================
+🚀 Breast_GSE10797.arff  (1 runs × 5-fold nested CV)
+======================================================================
+📂 Loading file: data/Breast_GSE10797.arff
+🎯 Target Column identified: 'class'
+✅ Cleaned Classes: [0 1 2] -> ['cancer_epithelial' 'cancer_stroma' 'normal']
+✨ Final Data Shape: (66, 22277)
+
+▶️  [Breast_GSE10797.arff | full] run 1/1 (seed=1000)
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 1 fold 1/5: test acc=71.43% | AUC=0.847 | inner search fitness=98.07% | genes=12 | kernel=rbf | 345s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 1 fold 2/5: test acc=69.23% | AUC=0.868 | inner search fitness=95.41% | genes=24 | kernel=linear | 123s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 1 fold 3/5: test acc=76.92% | AUC=0.829 | inner search fitness=98.97% | genes=17 | kernel=linear | 165s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 1 fold 4/5: test acc=76.92% | AUC=0.903 | inner search fitness=96.15% | genes=22 | kernel=rbf | 270s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 1 fold 5/5: test acc=84.62% | AUC=1.000 | inner search fitness=96.17% | genes=10 | kernel=rbf | 307s
+   ✔️  run 1: ACC=75.76% | BalAcc=74.52% | F1=77.32% | MCC=0.601 | AUC(fold mean)=0.890±0.068 | genes≈17.0 | (inner search fitness=96.95%) | 20.2 min
+
+✅ Breast_GSE10797.arff: ACC = 75.76 ± 0.00 (بر روی 1 run، فقط نمونه‌های دیده‌نشده)
+
+======================================================================
+🚀 Lung_Cancer.xlsx  (1 runs × 5-fold nested CV)
+======================================================================
+📂 Loading file: data/Lung_Cancer.xlsx
+⚠️ Warning: first row of this Excel file looks like numeric data, not column names — reading with no header so no sample is lost. Generic column names (col_0, col_1, ...) will be used; the LAST column is assumed to hold the class label (change this manually if that's wrong).
+⚠️ Warning: column 'col_12600' has 202 unique values for only 203 rows — too many to be a real class label. Searching other columns for a better candidate...
+   ↪️  Using 'col_0' instead (5 unique values).
+🎯 Target Column identified: 'col_0'
+✅ Cleaned Classes: [0 1 2 3 4] -> ['0' '1' '2' '3' '4']
+✨ Final Data Shape: (203, 12600)
+
+▶️  [Lung_Cancer.xlsx | full] run 1/1 (seed=1000)
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 1 fold 1/5: test acc=92.68% | AUC=0.989 | inner search fitness=98.75% | genes=15 | kernel=linear | 209s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 1 fold 2/5: test acc=92.68% | AUC=0.982 | inner search fitness=99.37% | genes=15 | kernel=rbf | 272s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 1 fold 3/5: test acc=90.24% | AUC=0.996 | inner search fitness=97.19% | genes=13 | kernel=rbf | 256s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 1 fold 4/5: test acc=97.50% | AUC=0.997 | inner search fitness=98.09% | genes=32 | kernel=rbf | 242s
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+      full run 1 fold 5/5: test acc=92.50% | AUC=0.982 | inner search fitness=98.44% | genes=7 | kernel=rbf | 355s
+   ✔️  run 1: ACC=93.10% | BalAcc=86.08% | F1=88.11% | MCC=0.863 | AUC(fold mean)=0.989±0.007 | genes≈16.4 | (inner search fitness=98.37%) | 22.2 min
+
+✅ Lung_Cancer.xlsx: ACC = 93.10 ± 0.00 (بر روی 1 run، فقط نمونه‌های دیده‌نشده)
+
+📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊
+                     Dataset  Protocol  N Runs     accuracy balanced_accuracy     macro_f1         mcc  sensitivity  specificity         auc mean_selected_genes
+Leukemia_GSE22529_U133A.arff nested-v3       1 84.62 ± 0.00      86.92 ± 0.00 80.45 ± 0.00 0.64 ± 0.00 90.91 ± 0.00 82.93 ± 0.00 0.96 ± 0.00                 2.4
+                    CNS.arff nested-v3       1 68.33 ± 0.00      62.45 ± 0.00 62.88 ± 0.00 0.27 ± 0.00 42.86 ± 0.00 82.05 ± 0.00 0.59 ± 0.00                13.6
+               Leukemia.arff nested-v3       1 88.89 ± 0.00      87.74 ± 0.00 87.74 ± 0.00 0.75 ± 0.00 84.00 ± 0.00 91.49 ± 0.00 0.98 ± 0.00                 4.0
+                    MLL.arff nested-v3       1 81.94 ± 0.00      81.63 ± 0.00 81.53 ± 0.00 0.73 ± 0.00 81.63 ± 0.00 91.09 ± 0.00 0.96 ± 0.00                 5.6
+        Breast_GSE10797.arff nested-v3       1 75.76 ± 0.00      74.52 ± 0.00 77.32 ± 0.00 0.60 ± 0.00 74.52 ± 0.00 85.96 ± 0.00 0.89 ± 0.00                17.0
+            Lung_Cancer.xlsx nested-v3       1 93.10 ± 0.00      86.08 ± 0.00 88.11 ± 0.00 0.86 ± 0.00 86.08 ± 0.00 97.25 ± 0.00 0.99 ± 0.00                16.4
+
+💾 خروجی‌ها در 'outputs_protocol_v3_1run_A/'

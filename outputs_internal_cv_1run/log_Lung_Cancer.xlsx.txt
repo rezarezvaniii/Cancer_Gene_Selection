@@ -1,0 +1,24 @@
+
+======================================================================
+🚀 Lung_Cancer.xlsx  (1 runs | Strategy I: whole-data gene selection + 10-fold CV / LOOCV (internal CV))
+======================================================================
+📂 Loading file: data/Lung_Cancer.xlsx
+⚠️ Warning: first row of this Excel file looks like numeric data, not column names — reading with no header so no sample is lost. Generic column names (col_0, col_1, ...) will be used; the LAST column is assumed to hold the class label (change this manually if that's wrong).
+⚠️ Warning: column 'col_12600' has 202 unique values for only 203 rows — too many to be a real class label. Searching other columns for a better candidate...
+   ↪️  Using 'col_0' instead (5 unique values).
+🎯 Target Column identified: 'col_0'
+✅ Cleaned Classes: [0 1 2 3 4] -> ['0' '1' '2' '3' '4']
+✨ Final Data Shape: (203, 12600)
+
+▶️  [Lung_Cancer.xlsx | internal-cv] run های 1..1 (1 run، 1 پروسه)
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+   ✔️  run 1 (1/1): CV ACC=96.70% | LOOCV ACC=96.55% | genes=21 | kernel=rbf | 6.2 min
+
+✅ Lung_Cancer.xlsx [Strategy I]: 10-fold CV ACC = 96.70 ± 0.00 | LOOCV ACC = 96.55 ± 0.00 | genes ≈ 21.0 (1 run)
+
+📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊
+         Dataset       Protocol  N Runs  cv_accuracy loocv_accuracy cv_balanced_accuracy      cv_auc mean_selected_genes
+Lung_Cancer.xlsx internal-cv-v1       1 96.70 ± 0.00   96.55 ± 0.00         96.61 ± 0.00 0.99 ± 0.00          21.0 ± 0.0
+
+💾 خروجی‌ها در 'outputs_internal_cv_1run/Lung_Cancer.xlsx/'

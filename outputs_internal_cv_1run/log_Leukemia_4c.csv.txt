@@ -1,0 +1,22 @@
+
+======================================================================
+🚀 Leukemia_4c.csv  (1 runs | Strategy I: whole-data gene selection + 10-fold CV / LOOCV (internal CV))
+======================================================================
+📂 Loading file: data/Leukemia_4c.csv
+🎯 Target Column identified: 'class'
+✅ Cleaned Classes: [0 1 2 3] -> ['ALL_B' 'ALL_T' 'AML_BM' 'AML_PB']
+✨ Final Data Shape: (72, 7129)
+⚠️ Warning: smallest class has only 4 samples — CV folds will be reduced automatically.
+
+▶️  [Leukemia_4c.csv | internal-cv] run های 1..1 (1 run، 1 پروسه)
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+   ✔️  run 1 (1/1): CV ACC=98.89% | LOOCV ACC=98.61% | genes=13 | kernel=linear | 5.4 min
+
+✅ Leukemia_4c.csv [Strategy I]: 10-fold CV ACC = 98.89 ± 0.00 | LOOCV ACC = 98.61 ± 0.00 | genes ≈ 13.0 (1 run)
+
+📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊
+        Dataset       Protocol  N Runs  cv_accuracy loocv_accuracy cv_balanced_accuracy      cv_auc mean_selected_genes
+Leukemia_4c.csv internal-cv-v1       1 98.89 ± 0.00   98.61 ± 0.00         96.60 ± 0.00 1.00 ± 0.00          13.0 ± 0.0
+
+💾 خروجی‌ها در 'outputs_internal_cv_1run/Leukemia_4c.csv/'

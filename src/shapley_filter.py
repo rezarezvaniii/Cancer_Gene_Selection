@@ -4,7 +4,7 @@ import shap
 from sklearn.ensemble import RandomForestClassifier
 
 
-def get_kSV_features(X, y, top_n=60, n_estimators=400, seed=42):
+def get_kSV_features(X, y, top_n=60, n_estimators=400, seed=42, n_jobs=-1):
     """فیلتر SHAP (Stage 1 مقاله): Random Forest + TreeSHAP، رتبه‌بندی با mean|SHAP|.
 
     ⚠️ از برچسب‌ها استفاده می‌کنه، پس فقط باید با داده‌ی آموزشی (Outer Train) صدا زده بشه —
@@ -18,7 +18,7 @@ def get_kSV_features(X, y, top_n=60, n_estimators=400, seed=42):
     # ژن‌هایی که کلاس اقلیت رو جدا می‌کنن دست‌کم گرفته می‌شه. n_estimators هم از ۲۰۰ به ۴۰۰
     # افزایش پیدا کرد تا رتبه‌بندی SHAP پایدارتر (کمتر وابسته به randomness) باشه.
     model = RandomForestClassifier(
-        n_estimators=n_estimators, n_jobs=-1, random_state=seed,
+        n_estimators=n_estimators, n_jobs=n_jobs, random_state=seed,   # n_jobs روی نتیجه اثری نداره
         class_weight="balanced",
     )
     model.fit(X, y)

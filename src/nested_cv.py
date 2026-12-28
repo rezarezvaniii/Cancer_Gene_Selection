@@ -63,6 +63,7 @@ from .shapley_filter import get_kSV_features
 from .optimizers.common import (auto_select_kernel, make_model, adaptive_n_splits,
                                 stratified_splits, FitnessCache)
 from .optimizers.rime_lf_optimizer import RIMELF_Optimizer
+from .parallel_runs import map_runs
 
 
 PROTOCOL_VERSION = 3
@@ -193,7 +194,8 @@ def fit_fold_model(X_train_raw, y_train, seed, cfg, filter_mode="shap",
     # 2) فیلتر — فقط روی train
     t0 = time.perf_counter()
     if filter_mode == "shap":
-        pool, _ = get_kSV_features(Xtr, y_train, top_n=cfg["top_n"], seed=seed)
+        pool, _ = get_kSV_features(Xtr, y_train, top_n=cfg["top_n"], seed=seed,
+                                   n_jobs=cfg.get("n_jobs", -1))
     elif filter_mode == "random":
         pool = random_filter(list(Xtr.columns), cfg["top_n"], seed)
     else:
@@ -570,9 +572,10 @@ def resolve_groups(X, groups="auto", verbose=True):
 def run_nested(X, y, dataset_name, cfg, n_runs=30, filter_mode="shap",
                optimizer_class=RIMELF_Optimizer, fixed_svm_cfg=None,
                variant="full", checkpoint_dir=None, verbose=True, groups="auto", top_k=None,
-               class_names=None):
+               class_names=None, n_procs=1):
     """R اجرای مستقل از پروتکل nested. هر run بلافاصله بعد از تموم شدن چک‌پوینت می‌شه.
-    class_names (اختیاری): اسم کلاس‌ها به ترتیب برچسب‌های ۰..C-1، فقط برای ثبت در چک‌پوینت."""
+    class_names (اختیاری): اسم کلاس‌ها به ترتیب برچسب‌های ۰..C-1، فقط برای ثبت در چک‌پوینت.
+    n_procs: تعداد پروسه برای اجرای هم‌زمان run ها (۱ = سریالی، مثل قبل)."""
     y = np.asarray(y)
     groups = resolve_groups(X, groups, verbose=verbose)
     h = _cfg_hash(cfg, filter_mode, optimizer_class, fixed_svm_cfg, top_k)
@@ -589,15 +592,21 @@ def run_nested(X, y, dataset_name, cfg, n_runs=30, filter_mode="shap",
             if runs and verbose:
                 print(f"♻️  [{dataset_name} | {variant}] {len(runs)} run از قبل ذخیره شده — ادامه")
     done = {r["run"] for r in runs}
+    todo = [r for r in range(1, n_runs + 1) if r not in done]
 
-    for r in range(1, n_runs + 1):
-        if r in done:
-            continue
-        if verbose:
-            print(f"\n▶️  [{dataset_name} | {variant}] run {r}/{n_runs} (seed={1000 * r})")
-        res = run_one(X, y, r, cfg, filter_mode, optimizer_class, fixed_svm_cfg,
-                      verbose=verbose, tag=variant, groups=groups, top_k=top_k,
-                      dataset_name=dataset_name)
+    # n_procs>1: run های مستقل هم‌زمان در پروسه‌های جدا (src/parallel_runs.py) — نتایج دقیقاً همون
+    # اجرای سریالی؛ داخل هر پروسه n_jobs=1 (n_jobs در hash چک‌پوینت نیست و روی نتیجه اثری نداره)
+    parallel = n_procs > 1 and len(todo) > 1
+    run_cfg = {**cfg, "n_jobs": 1} if parallel else cfg
+    if parallel and verbose:
+        print(f"\n▶️  [{dataset_name} | {variant}] {len(todo)} run هم‌زمان روی {min(n_procs, len(todo))} "
+              f"پروسه: {todo}")
+    if not parallel and verbose and todo:
+        print(f"\n▶️  [{dataset_name} | {variant}] run {todo[0]}/{n_runs} (seed={1000 * todo[0]})")
+    kw = dict(X=X, y=y, cfg=run_cfg, filter_mode=filter_mode, optimizer_class=optimizer_class,
+              fixed_svm_cfg=fixed_svm_cfg, verbose=verbose and not parallel, tag=variant,
+              groups=groups, top_k=top_k, dataset_name=dataset_name)
+    for i, (r, res) in enumerate(map_runs(run_one, todo, kw, n_procs if parallel else 1)):
         runs.append(res)
         runs.sort(key=lambda d: d["run"])
         if verbose:
@@ -609,6 +618,9 @@ def run_nested(X, y, dataset_name, cfg, n_runs=30, filter_mode="shap",
                   f"{res['time_total_s'] / 60:.1f} min")
         if ckpt:
             _write_checkpoint(ckpt, dataset_name, variant, h, groups, runs, class_names)
+        if not parallel and verbose and i + 1 < len(todo):
+            nxt = todo[i + 1]
+            print(f"\n▶️  [{dataset_name} | {variant}] run {nxt}/{n_runs} (seed={1000 * nxt})")
 
     runs = [r for r in runs if r["run"] <= n_runs]
     return {"dataset": dataset_name, "variant": variant, "runs": runs,

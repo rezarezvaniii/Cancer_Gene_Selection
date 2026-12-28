@@ -1,0 +1,2 @@
+Dataset,Protocol,Run,Seed,cv_accuracy,cv_balanced_accuracy,cv_macro_f1,cv_mcc,cv_sensitivity,cv_specificity,cv_auc,cv_accuracy_repeat_std,loocv_accuracy,loocv_balanced_accuracy,loocv_macro_f1,loocv_mcc,loocv_sensitivity,loocv_specificity,n_genes,genes,kernel,C,class_weight,search_fitness,time_total_s
+SRBCT.arff,internal-cv-v1,1,1000,0.995181,0.995611,0.995721,0.993427,0.995611,0.998258,1.0,0.008424,0.987952,0.99,0.990661,0.983511,0.99,0.99537,12,gene107;gene545;gene246;gene2;gene1434;gene1;gene1055;gene1613;gene979;gene836;gene783;gene108,rbf,1.0,,0.9998,464.6

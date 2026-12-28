@@ -1,0 +1,21 @@
+
+======================================================================
+🚀 Prostate_Tumor.csv  (1 runs | Strategy I: whole-data gene selection + 10-fold CV / LOOCV (internal CV))
+======================================================================
+📂 Loading file: data/Prostate_Tumor.csv
+🎯 Target Column identified: 'class'
+✅ Cleaned Classes: [0 1] -> ['0' '1']
+✨ Final Data Shape: (102, 10509)
+
+▶️  [Prostate_Tumor.csv | internal-cv] run های 1..1 (1 run، 1 پروسه)
+Starting Phase 1: Fast Tree-SHAP Ranking...
+Phase 1 complete. Top 60 features selected successfully.
+   ✔️  run 1 (1/1): CV ACC=97.94% | LOOCV ACC=98.04% | genes=13 | kernel=rbf | 8.1 min
+
+✅ Prostate_Tumor.csv [Strategy I]: 10-fold CV ACC = 97.94 ± 0.00 | LOOCV ACC = 98.04 ± 0.00 | genes ≈ 13.0 (1 run)
+
+📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊📊
+           Dataset       Protocol  N Runs  cv_accuracy loocv_accuracy cv_balanced_accuracy      cv_auc mean_selected_genes
+Prostate_Tumor.csv internal-cv-v1       1 97.94 ± 0.00   98.04 ± 0.00         97.94 ± 0.00 0.98 ± 0.00          13.0 ± 0.0
+
+💾 خروجی‌ها در 'outputs_internal_cv_1run/Prostate_Tumor.csv/'

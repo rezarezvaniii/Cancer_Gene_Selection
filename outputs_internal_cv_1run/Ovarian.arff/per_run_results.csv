@@ -1,0 +1,2 @@
+Dataset,Protocol,Run,Seed,cv_accuracy,cv_balanced_accuracy,cv_macro_f1,cv_mcc,cv_sensitivity,cv_specificity,cv_auc,cv_accuracy_repeat_std,loocv_accuracy,loocv_balanced_accuracy,loocv_macro_f1,loocv_mcc,loocv_sensitivity,loocv_specificity,n_genes,genes,kernel,C,class_weight,search_fitness,time_total_s
+Ovarian.arff,internal-cv-v1,1,1000,0.999605,0.999691,0.999572,0.999148,1.0,0.999383,1.0,0.00125,1.0,1.0,1.0,1.0,1.0,1.0,3,MZ245.8296;MZ435.85411;MZ290.41236,rbf,1.0,,0.99995,400.6
